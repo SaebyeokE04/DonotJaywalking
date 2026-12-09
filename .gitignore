@@ -1,0 +1,79 @@
+# ==========================================
+# Unity Generated Folders (works at root & nested project folder)
+# ==========================================
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emory[Cc]aptures/
+[Rr]ecordings/
+.utmp/
+
+# Never ignore Asset meta data
+!**/[Aa]ssets/**/*.meta
+
+# Asset Store & Editor Plugins auto-generated
+**/[Aa]ssets/[Aa]sset[Ss]tore[Tt]ools*
+**/[Aa]ssets/Plugins/Editor/JetBrains*
+**/[Aa]ssets/[Ss]treamingAssets/aa.meta
+**/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# ==========================================
+# Visual Studio / Rider / VS Code / IDEs
+# ==========================================
+.vs/
+.vscode/
+.idea/
+.gradle/
+ExportedObj/
+Consulo/
+.vsconfig
+
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# ==========================================
+# Builds, Crash Logs & Archives
+# ==========================================
+sysinfo.txt
+*.stackdump
+crashlytics-build.properties
+
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# ==========================================
+# Secrets & OS Generated Files
+# ==========================================
+.env
+.env.*
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
