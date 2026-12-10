@@ -15,8 +15,8 @@ namespace DoNotJaywalking.Player
         [SerializeField] private float stepSize = 1f;
         [SerializeField] private float hopDuration = 0.12f;
         [SerializeField] private float hopHeight = 0.45f;
-        [SerializeField] private int minGridX = -5;
-        [SerializeField] private int maxGridX = 5;
+        [SerializeField] private int minGridX = -7;
+        [SerializeField] private int maxGridX = 7;
 
         [Header("Collision & Obstacles")]
         [SerializeField] private LayerMask obstacleLayer;

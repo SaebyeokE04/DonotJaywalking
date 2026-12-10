@@ -15,8 +15,8 @@ namespace DoNotJaywalking.CameraSystem
         [Header("Follow Settings")]
         [SerializeField] private Vector3 offset = new Vector3(1.5f, 10f, -6.5f);
         [SerializeField] private float smoothSpeed = 6f;
-        [SerializeField] private float xFollowRatio = 0.45f;
-        [SerializeField] private float maxCameraX = 3f;
+        [SerializeField] private float xFollowRatio = 0.55f;
+        [SerializeField] private float maxCameraX = 4.5f;
 
         [Header("Auto Scroll Pressure")]
         [SerializeField] private float autoScrollSpeed = 0.8f;

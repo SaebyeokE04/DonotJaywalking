@@ -483,8 +483,8 @@ MonoBehaviour:
   target: {fileID: 803794597}
   offset: {x: 1.5, y: 10, z: -6.5}
   smoothSpeed: 6
-  xFollowRatio: 0.45
-  maxCameraX: 3
+  xFollowRatio: 0.55
+  maxCameraX: 4.5
   autoScrollSpeed: 0.8
   maxBehindDistance: 4.5
 --- !u!1 &379692836
@@ -761,6 +761,7 @@ GameObject:
   m_Component:
   - component: {fileID: 549885395}
   - component: {fileID: 549885394}
+  - component: {fileID: 549885396}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -795,58 +796,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &564662694
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 564662696}
-  - component: {fileID: 564662695}
-  m_Layer: 0
-  m_Name: Lane_2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &564662695
+--- !u!114 &549885396
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 564662694}
+  m_GameObject: {fileID: 549885393}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6e50787e338fe7740bc42eca1e951ab5, type: 3}
+  m_Script: {fileID: 11500000, guid: 20ebc5f5092a96f47b0f071b51846013, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoNotJaywalking.Obstacle.CarSpawner
-  vehiclePrefab: {fileID: 8733699102757255757, guid: 65f6058e1b8139249998145fa8d85ef8, type: 3}
-  direction: -1
-  vehicleSpeed: 4.5
-  minSpawnInterval: 2
-  maxSpawnInterval: 3.8
-  spawnDistanceX: 14
-  despawnDistanceX: 16
-  initialVehicleCount: 2
---- !u!4 &564662696
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 564662694}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.5, z: 4}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_EditorClassIdentifier: Assembly-CSharp::DoNotJaywalking.Core.PoolManager
 --- !u!1 &614295505
 GameObject:
   m_ObjectHideFlags: 0
@@ -927,7 +888,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 6ad92458435e67b44b87a6d51aef7ea1, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1161,8 +1122,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 0.6, y: 0.8, z: 0.6}
+  m_Center: {x: 0, y: 0.45, z: 0}
 --- !u!114 &803794596
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1178,11 +1139,11 @@ MonoBehaviour:
   stepSize: 1
   hopDuration: 0.12
   hopHeight: 0.45
-  minGridX: -5
-  maxGridX: 5
+  minGridX: -7
+  maxGridX: 7
   obstacleLayer:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 64
   obstacleCheckRadius: 0.35
   visualModel: {fileID: 614295506}
 --- !u!4 &803794597
@@ -1387,58 +1348,6 @@ RectTransform:
   m_AnchoredPosition: {x: -192.37, y: 153}
   m_SizeDelta: {x: 451.2628, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &985397295
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 985397297}
-  - component: {fileID: 985397296}
-  m_Layer: 0
-  m_Name: Lane_1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &985397296
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 985397295}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6e50787e338fe7740bc42eca1e951ab5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoNotJaywalking.Obstacle.CarSpawner
-  vehiclePrefab: {fileID: 8733699102757255757, guid: 65f6058e1b8139249998145fa8d85ef8, type: 3}
-  direction: 1
-  vehicleSpeed: 4.5
-  minSpawnInterval: 2
-  maxSpawnInterval: 3.8
-  spawnDistanceX: 14
-  despawnDistanceX: 16
-  initialVehicleCount: 2
---- !u!4 &985397297
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 985397295}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.5, z: 3}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1078350858
 GameObject:
   m_ObjectHideFlags: 0
@@ -1576,7 +1485,7 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1078350858}
   m_CullTransparentMesh: 1
---- !u!1 &1171879877
+--- !u!1 &1166365423
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1584,106 +1493,50 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1171879881}
-  - component: {fileID: 1171879880}
-  - component: {fileID: 1171879879}
-  - component: {fileID: 1171879878}
+  - component: {fileID: 1166365425}
+  - component: {fileID: 1166365424}
   m_Layer: 0
-  m_Name: Ground
+  m_Name: MapGenerator
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!65 &1171879878
-BoxCollider:
+--- !u!114 &1166365424
+MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1171879877}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
+  m_GameObject: {fileID: 1166365423}
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!23 &1171879879
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1171879877}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1171879880
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1171879877}
-  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!4 &1171879881
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60fb2844981c2724babdc18aa5c00a7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DoNotJaywalking.Map.MapGenerator
+  player: {fileID: 803794597}
+  safeZonePrefab: {fileID: 7541444462744053980, guid: 629ac5f5a09716f4cbe3ef88d7cf3db3, type: 3}
+  roadPrefab: {fileID: 9030787958106908153, guid: b5b646a043ec0b84a9bb3784e5418e51, type: 3}
+  railPrefab: {fileID: 0}
+  riverPrefab: {fileID: 0}
+  startBackRows: 5
+  initialSafeRows: 2
+  spawnAheadRows: 22
+  despawnBehindRows: 8
+  baseHazardLength: 4
+  maxHazardLength: 10
+  rowsPerDifficultyStep: 25
+--- !u!4 &1166365425
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1171879877}
+  m_GameObject: {fileID: 1166365423}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.5, z: 10}
-  m_LocalScale: {x: 15, y: 1, z: 30}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -2334,58 +2187,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1739430511
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1739430513}
-  - component: {fileID: 1739430512}
-  m_Layer: 0
-  m_Name: Lane_3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1739430512
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1739430511}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6e50787e338fe7740bc42eca1e951ab5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DoNotJaywalking.Obstacle.CarSpawner
-  vehiclePrefab: {fileID: 8733699102757255757, guid: 65f6058e1b8139249998145fa8d85ef8, type: 3}
-  direction: 1
-  vehicleSpeed: 4.5
-  minSpawnInterval: 2
-  maxSpawnInterval: 3.8
-  spawnDistanceX: 14
-  despawnDistanceX: 16
-  initialVehicleCount: 2
---- !u!4 &1739430513
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1739430511}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.5, z: 6}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1743459414
 GameObject:
   m_ObjectHideFlags: 0
@@ -2706,7 +2507,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Button
+  m_text: START!
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: fe181996803fa024f9a1f112270ab2ef, type: 2}
   m_sharedMaterial: {fileID: -1053147196792238991, guid: fe181996803fa024f9a1f112270ab2ef, type: 2}
@@ -2927,10 +2728,7 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 549885395}
-  - {fileID: 1171879881}
   - {fileID: 803794597}
-  - {fileID: 985397297}
-  - {fileID: 564662696}
-  - {fileID: 1739430513}
   - {fileID: 1876019813}
   - {fileID: 1720409062}
+  - {fileID: 1166365425}
