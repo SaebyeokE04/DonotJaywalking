@@ -1517,8 +1517,8 @@ MonoBehaviour:
   player: {fileID: 803794597}
   safeZonePrefab: {fileID: 7541444462744053980, guid: 629ac5f5a09716f4cbe3ef88d7cf3db3, type: 3}
   roadPrefab: {fileID: 9030787958106908153, guid: b5b646a043ec0b84a9bb3784e5418e51, type: 3}
-  railPrefab: {fileID: 0}
-  riverPrefab: {fileID: 0}
+  railPrefab: {fileID: 3111594556511055081, guid: 293a4949794de4a4496118b1c81e9297, type: 3}
+  riverPrefab: {fileID: 835916113113743790, guid: 6a989b85c80a70942886898fa9b9c3a8, type: 3}
   startBackRows: 5
   initialSafeRows: 2
   spawnAheadRows: 22

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using DoNotJaywalking.Core;
+using DoNotJaywalking.Map;
 using DoNotJaywalking.Obstacle;
 
 namespace DoNotJaywalking.Player
@@ -29,6 +30,8 @@ namespace DoNotJaywalking.Player
         private bool isMoving;
         private Vector2Int? bufferedDir;
         private float baseY;
+        private LogMover currentLog;
+        private float currentLogLocalOffset;
 
         public Vector2Int CurrentGridPos => currentGridPos;
 
@@ -51,6 +54,33 @@ namespace DoNotJaywalking.Player
         {
             if (GameManager.Instance == null) return;
             if (GameManager.Instance.State == GameState.GameOver) return;
+
+            // 통나무 위에 서 있는 동안 통나무 속도에 맞춰 함께 이동
+            if (!isMoving && currentLog != null)
+            {
+                if (!currentLog.gameObject.activeSelf)
+                {
+                    currentLog = null;
+                    GameManager.Instance.TriggerGameOver("익사");
+                    return;
+                }
+
+                // 통나무 슬롯 위치로 부드럽게 미끄러지며 함께 이동 (순간이동 느낌 제거)
+                float desiredX = currentLog.transform.position.x + currentLogLocalOffset;
+                Vector3 pos = transform.position;
+                pos.x = Mathf.Lerp(pos.x, desiredX, Time.deltaTime * 18f);
+                transform.position = pos;
+                currentGridPos.x = Mathf.RoundToInt(pos.x / stepSize);
+
+                // 통나무를 타고 화면 경계 바깥으로 밀려나면 게임오버
+                if (transform.position.x < (minGridX - 0.8f) * stepSize ||
+                    transform.position.x > (maxGridX + 0.8f) * stepSize)
+                {
+                    currentLog = null;
+                    GameManager.Instance.TriggerGameOver("강 밖으로 떠내려감");
+                    return;
+                }
+            }
 
             Vector2Int inputDir = ReadMoveInput();
             if (inputDir == Vector2Int.zero) return;
@@ -90,18 +120,40 @@ namespace DoNotJaywalking.Player
         {
             FaceDirection(dir);
 
-            Vector2Int targetGrid = currentGridPos + dir;
+            // 통나무 위에서 움직일 때는 현재 실제 X 위치를 기준으로 가장 가까운 그리드에서 계산
+            Vector2Int originGrid = currentGridPos;
+            if (currentLog != null)
+            {
+                originGrid.x = Mathf.Clamp(Mathf.RoundToInt(transform.position.x / stepSize), minGridX, maxGridX);
+            }
+
+            Vector2Int targetGrid = originGrid + dir;
 
             // 좌우 도로 이탈 방지
             if (targetGrid.x < minGridX || targetGrid.x > maxGridX)
                 return;
 
-            Vector3 targetWorldPos = GridToWorld(targetGrid);
+            // 통나무 위에서 같은 강 줄 좌우로 이동할 때는 통나무 기준 X를 유지하고,
+            // 다른 줄(땅/차도/다른 강)로 이동할 때는 깔끔하게 그리드에 스냅
+            Vector3 targetWorldPos;
+            if (currentLog != null && dir.y == 0)
+            {
+                targetWorldPos = new Vector3(
+                    Mathf.Clamp(transform.position.x + dir.x * stepSize, minGridX * stepSize, maxGridX * stepSize),
+                    baseY,
+                    targetGrid.y * stepSize
+                );
+            }
+            else
+            {
+                targetWorldPos = GridToWorld(targetGrid);
+            }
 
             // 정적 장애물(나무, 바리케이드 등) 체크
             if (IsBlockedByObstacle(targetWorldPos))
                 return;
 
+            currentLog = null;
             StartCoroutine(HopRoutine(targetGrid, targetWorldPos));
         }
 
@@ -133,6 +185,10 @@ namespace DoNotJaywalking.Player
             currentGridPos = targetGrid;
             transform.position = targetWorldPos;
             isMoving = false;
+
+            // 착지한 지형이 강(RiverLane)인지 확인하여 통나무 탑승 또는 익사 판정
+            if (CheckRiverLanding())
+                yield break;
 
             GameManager.Instance?.UpdateForwardProgress(currentGridPos.y);
 
@@ -185,17 +241,45 @@ namespace DoNotJaywalking.Player
             CheckVehicleHit(collision.gameObject);
         }
 
+        private bool CheckRiverLanding()
+        {
+            if (MapGenerator.Instance == null) return false;
+
+            LaneBase lane = MapGenerator.Instance.GetLaneAt(currentGridPos.y);
+            if (lane is RiverLane riverLane)
+            {
+                LogMover log = riverLane.FindLogAt(transform.position.x);
+                if (log != null)
+                {
+                    currentLog = log;
+                    // 즉시 텔레포트하지 않고 목표 슬롯 오프셋만 저장 -> Update에서 부드럽게 정렬
+                    currentLogLocalOffset = log.GetSnappedWorldX(transform.position.x) - log.transform.position.x;
+                    return false;
+                }
+
+                // 통나무 없이 물에 착지 -> 익사!
+                bufferedDir = null;
+                GameManager.Instance?.TriggerGameOver("익사");
+                return true;
+            }
+
+            currentLog = null;
+            return false;
+        }
+
         private void CheckVehicleHit(GameObject hitObject)
         {
             if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
                 return;
 
-            // VehicleMover 컴포넌트가 있는 차량과 부딪히면 교통사고 처리
-            if (hitObject.GetComponentInParent<VehicleMover>() != null)
+            // VehicleMover 컴포넌트가 있는 차량/기차와 부딪히면 게임오버 처리
+            VehicleMover vehicle = hitObject.GetComponentInParent<VehicleMover>();
+            if (vehicle != null)
             {
                 StopAllCoroutines();
                 isMoving = false;
-                GameManager.Instance.TriggerGameOver("교통사고");
+                currentLog = null;
+                GameManager.Instance.TriggerGameOver(vehicle.DeathReason);
             }
         }
     }

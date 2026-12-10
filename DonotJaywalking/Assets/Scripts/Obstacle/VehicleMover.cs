@@ -12,8 +12,11 @@ namespace DoNotJaywalking.Obstacle
         [SerializeField] private float speed = 5f;
         [SerializeField] private int direction = 1; // +1: 오른쪽, -1: 왼쪽
         [SerializeField] private float despawnX = 16f;
+        [SerializeField] private string deathReason = "교통사고";
 
         private Action<VehicleMover> onDespawn;
+
+        public string DeathReason => deathReason;
 
         public void Initialize(float moveSpeed, int moveDirection, float despawnLimitX, Action<VehicleMover> despawnCallback = null)
         {

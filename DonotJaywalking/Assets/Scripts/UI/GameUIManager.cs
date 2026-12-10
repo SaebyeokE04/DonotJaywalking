@@ -80,7 +80,7 @@ namespace DoNotJaywalking.UI
                 finalScoreText.text = $"SCORE : {GameManager.Instance.Score}\nBEST : {GameManager.Instance.BestScore}";
 
             if (deathReasonText != null)
-                deathReasonText.text = reason;
+                deathReasonText.text = $"사인 : {reason}";
         }
 
         public void OnClickStartButton()

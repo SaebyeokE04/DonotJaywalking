@@ -11,6 +11,8 @@ namespace DoNotJaywalking.Map
     /// </summary>
     public class MapGenerator : MonoBehaviour
     {
+        public static MapGenerator Instance { get; private set; }
+
         [Header("References")]
         [SerializeField] private Transform player;
 
@@ -32,11 +34,29 @@ namespace DoNotJaywalking.Map
         [SerializeField] private int rowsPerDifficultyStep = 25; // 25칸마다 난이도 단계 상승
 
         private readonly Queue<LaneBase> activeLanes = new();
+        private readonly Dictionary<int, LaneBase> laneByRow = new();
 
         private int nextRowIndex;
         private int remainingHazardRows;
         private int remainingSafeRows;
+        private int guaranteedPathX;
         private LaneType currentHazardType = LaneType.Road;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+        }
+
+        public LaneBase GetLaneAt(int rowIndex)
+        {
+            return laneByRow.TryGetValue(rowIndex, out LaneBase lane) ? lane : null;
+        }
 
         private void Start()
         {
@@ -81,6 +101,7 @@ namespace DoNotJaywalking.Map
             while (activeLanes.Count > 0 && activeLanes.Peek().RowIndex < playerRow - despawnBehindRows)
             {
                 LaneBase oldLane = activeLanes.Dequeue();
+                laneByRow.Remove(oldLane.RowIndex);
                 oldLane.CleanupLane();
 
                 if (PoolManager.Instance != null)
@@ -162,8 +183,23 @@ namespace DoNotJaywalking.Map
                 : Instantiate(prefab, spawnPos, Quaternion.identity, transform);
 
             float difficultyFactor = Mathf.Clamp01(Mathf.Max(0, rowIndex) / 120f);
-            lane.InitLane(rowIndex, difficultyFactor);
+
+            if (lane is SafeZoneLane safeLane)
+            {
+                int prevPathX = guaranteedPathX;
+                int nextPathX = Mathf.Clamp(guaranteedPathX + Random.Range(-2, 3), -5, 5);
+                SafeZoneLane prevSafeLane = GetLaneAt(rowIndex - 1) as SafeZoneLane;
+
+                safeLane.InitSafeLane(rowIndex, difficultyFactor, prevPathX, nextPathX, prevSafeLane);
+                guaranteedPathX = nextPathX;
+            }
+            else
+            {
+                lane.InitLane(rowIndex, difficultyFactor);
+            }
+
             activeLanes.Enqueue(lane);
+            laneByRow[rowIndex] = lane;
         }
     }
 }

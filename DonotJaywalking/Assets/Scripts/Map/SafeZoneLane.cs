@@ -21,8 +21,23 @@ namespace DoNotJaywalking.Map
         [SerializeField] private float obstacleYOffset = 0.5f;
 
         private readonly List<GameObject> spawnedObstacles = new();
+        private readonly HashSet<int> blockedColumns = new();
+
+        public bool IsBlocked(int gridX)
+        {
+            return gridX < minGridX || gridX > maxGridX || blockedColumns.Contains(gridX);
+        }
 
         public override void InitLane(int rowIndex, float difficultyFactor)
+        {
+            InitSafeLane(rowIndex, difficultyFactor, 0, 0, null);
+        }
+
+        /// <summary>
+        /// 보장 통과 경로(prevPathX ~ nextPathX)와 이전 안전지대 배치를 참고해
+        /// 플레이어가 갇히는 소프트락(뒤주)을 방지하며 장애물을 배치합니다.
+        /// </summary>
+        public void InitSafeLane(int rowIndex, float difficultyFactor, int prevPathX, int nextPathX, SafeZoneLane prevSafeLane)
         {
             base.InitLane(rowIndex, difficultyFactor);
             CleanupLane();
@@ -30,14 +45,17 @@ namespace DoNotJaywalking.Map
             if (obstaclePrefabs == null || obstaclePrefabs.Length == 0)
                 return;
 
-            // 1) 플레이 가능 구역 바깥쪽 양옆에 경계 장애물 배치 (투명 벽 대신 시각적 경계 표시)
+            // 1) 플레이 가능 구역 바깥쪽 양옆에 경계 장애물 배치 (시각적 경계)
             for (int i = 1; i <= borderPadding; i++)
             {
-                SpawnObstacleAt(minGridX - i);
-                SpawnObstacleAt(maxGridX + i);
+                SpawnObstacleAt(minGridX - i, recordInsideGrid: false);
+                SpawnObstacleAt(maxGridX + i, recordInsideGrid: false);
             }
 
-            // 2) 플레이 가능 구역 내부에 랜덤 정적 장애물 배치
+            // 2) 플레이 가능 구역 내부에 랜덤 정적 장애물 배치 (소프트락 방지 규칙 적용)
+            int corridorMin = Mathf.Min(prevPathX, nextPathX);
+            int corridorMax = Mathf.Max(prevPathX, nextPathX);
+
             int totalColumns = maxGridX - minGridX + 1;
             int maxObstacles = Mathf.Max(0, totalColumns - minOpenColumns);
             int placedCount = 0;
@@ -46,19 +64,31 @@ namespace DoNotJaywalking.Map
             {
                 if (placedCount >= maxObstacles) break;
 
-                // 플레이어 시작 위치(0, 0) 주변은 갇히지 않게 비워둠
+                // 시작 위치(0, 0) 주변은 갇히지 않게 비워둠
                 if (rowIndex >= -1 && rowIndex <= 1 && Mathf.Abs(x) <= 1)
+                    continue;
+
+                // 보장된 통과 경로(corridor)는 절대 막지 않음
+                if (x >= corridorMin && x <= corridorMax)
+                    continue;
+
+                // 소프트락(뒤주) 방지 1: 이전 안전지대에서 양옆(x-1, x+1)이 이미 막힌 좁은 통로의 앞(x)을 막지 않음
+                if (prevSafeLane != null && prevSafeLane.IsBlocked(x - 1) && prevSafeLane.IsBlocked(x + 1))
+                    continue;
+
+                // 소프트락(뒤주) 방지 2: 같은 줄에서 1칸짜리 좁은 틈(양옆 막힘)을 만들지 않음
+                if (IsBlocked(x - 2) && !IsBlocked(x - 1))
                     continue;
 
                 if (Random.value < obstacleChance)
                 {
-                    SpawnObstacleAt(x);
+                    SpawnObstacleAt(x, recordInsideGrid: true);
                     placedCount++;
                 }
             }
         }
 
-        private void SpawnObstacleAt(int gridX)
+        private void SpawnObstacleAt(int gridX, bool recordInsideGrid)
         {
             GameObject prefab = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
             if (prefab == null) return;
@@ -69,6 +99,10 @@ namespace DoNotJaywalking.Map
                 : Instantiate(prefab, pos, Quaternion.identity, transform);
 
             spawnedObstacles.Add(obstacle);
+            if (recordInsideGrid)
+            {
+                blockedColumns.Add(gridX);
+            }
         }
 
         public override void CleanupLane()
@@ -85,6 +119,7 @@ namespace DoNotJaywalking.Map
             }
 
             spawnedObstacles.Clear();
+            blockedColumns.Clear();
         }
     }
 }
