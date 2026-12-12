@@ -15,8 +15,14 @@ namespace DoNotJaywalking.Obstacle
         [SerializeField] private string deathReason = "교통사고";
 
         private Action<VehicleMover> onDespawn;
+        private bool isStopped;
 
         public string DeathReason => deathReason;
+
+        public void SetStopped(bool stopped)
+        {
+            isStopped = stopped;
+        }
 
         public void Initialize(float moveSpeed, int moveDirection, float despawnLimitX, Action<VehicleMover> despawnCallback = null)
         {
@@ -24,6 +30,7 @@ namespace DoNotJaywalking.Obstacle
             direction = moveDirection >= 0 ? 1 : -1;
             despawnX = Mathf.Abs(despawnLimitX);
             onDespawn = despawnCallback;
+            isStopped = false;
 
             // 진행 방향에 맞춰 차량 회전
             transform.rotation = Quaternion.LookRotation(Vector3.right * direction, Vector3.up);
@@ -31,6 +38,8 @@ namespace DoNotJaywalking.Obstacle
 
         private void Update()
         {
+            if (isStopped) return;
+
             transform.Translate(Vector3.right * (direction * speed * Time.deltaTime), Space.World);
 
             if ((direction > 0 && transform.position.x > despawnX) ||

@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using DoNotJaywalking.Core;
@@ -17,10 +18,15 @@ namespace DoNotJaywalking.UI
         [Header("HUD Texts")]
         [SerializeField] private TMP_Text scoreText;
         [SerializeField] private TMP_Text bestScoreText;
+        [SerializeField] private TMP_Text wantedText;
+        [SerializeField] private TMP_Text alertText;
+        [SerializeField] private float alertDuration = 1.6f;
 
         [Header("Game Over Texts")]
         [SerializeField] private TMP_Text finalScoreText;
         [SerializeField] private TMP_Text deathReasonText;
+
+        private Coroutine alertCoroutine;
 
         private void OnEnable()
         {
@@ -32,11 +38,18 @@ namespace DoNotJaywalking.UI
 
         private void Start()
         {
+            if (alertText != null) alertText.gameObject.SetActive(false);
+
             if (GameManager.Instance != null)
             {
                 Subscribe();
                 HandleStateChanged(GameManager.Instance.State);
                 HandleScoreChanged(GameManager.Instance.Score, GameManager.Instance.BestScore);
+            }
+
+            if (WantedManager.Instance != null)
+            {
+                HandleWantedChanged(WantedManager.Instance.WantedLevel, WantedManager.Instance.MaxWantedLevel);
             }
         }
 
@@ -47,6 +60,12 @@ namespace DoNotJaywalking.UI
                 GameManager.Instance.OnStateChanged -= HandleStateChanged;
                 GameManager.Instance.OnScoreChanged -= HandleScoreChanged;
                 GameManager.Instance.OnGameOver -= HandleGameOver;
+            }
+
+            if (WantedManager.Instance != null)
+            {
+                WantedManager.Instance.OnWantedChanged -= HandleWantedChanged;
+                WantedManager.Instance.OnAlertMessage -= HandleAlertMessage;
             }
         }
 
@@ -59,6 +78,15 @@ namespace DoNotJaywalking.UI
             GameManager.Instance.OnStateChanged += HandleStateChanged;
             GameManager.Instance.OnScoreChanged += HandleScoreChanged;
             GameManager.Instance.OnGameOver += HandleGameOver;
+
+            if (WantedManager.Instance != null)
+            {
+                WantedManager.Instance.OnWantedChanged -= HandleWantedChanged;
+                WantedManager.Instance.OnAlertMessage -= HandleAlertMessage;
+
+                WantedManager.Instance.OnWantedChanged += HandleWantedChanged;
+                WantedManager.Instance.OnAlertMessage += HandleAlertMessage;
+            }
         }
 
         private void HandleStateChanged(GameState state)
@@ -72,6 +100,41 @@ namespace DoNotJaywalking.UI
         {
             if (scoreText != null) scoreText.text = $"SCORE : {score}";
             if (bestScoreText != null) bestScoreText.text = $"BEST : {bestScore}";
+        }
+
+        private void HandleWantedChanged(int level, int maxLevel)
+        {
+            if (wantedText == null) return;
+
+            wantedText.text = $"수배 : {level} / {maxLevel}";
+            if (level >= 4)
+                wantedText.color = new Color(1f, 0.25f, 0.25f);
+            else if (level >= 1)
+                wantedText.color = new Color(1f, 0.78f, 0.2f);
+            else
+                wantedText.color = Color.white;
+        }
+
+        private void HandleAlertMessage(string message, Color color)
+        {
+            if (alertText == null) return;
+
+            if (alertCoroutine != null)
+                StopCoroutine(alertCoroutine);
+
+            alertCoroutine = StartCoroutine(ShowAlertRoutine(message, color));
+        }
+
+        private IEnumerator ShowAlertRoutine(string message, Color color)
+        {
+            alertText.text = message;
+            alertText.color = color;
+            alertText.gameObject.SetActive(true);
+
+            yield return new WaitForSeconds(alertDuration);
+
+            alertText.gameObject.SetActive(false);
+            alertCoroutine = null;
         }
 
         private void HandleGameOver(string reason)

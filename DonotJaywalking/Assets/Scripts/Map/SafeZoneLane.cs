@@ -15,7 +15,7 @@ namespace DoNotJaywalking.Map
         [SerializeField] private GameObject[] obstaclePrefabs;
         [SerializeField] private int minGridX = -7;
         [SerializeField] private int maxGridX = 7;
-        [SerializeField] private int borderPadding = 3; // 플레이 구역 바깥쪽 경계 장애물 칸 수
+        [SerializeField] private int borderPadding = 6; // 플레이 구역 바깥쪽 경계 장애물 칸 수
         [SerializeField, Range(0f, 0.7f)] private float obstacleChance = 0.25f;
         [SerializeField] private int minOpenColumns = 4;
         [SerializeField] private float obstacleYOffset = 0.5f;

@@ -12,24 +12,28 @@ namespace DoNotJaywalking.Map
     public class RoadLane : LaneBase
     {
         [Header("Vehicle Settings")]
-        [SerializeField] private VehicleMover[] vehiclePrefabs;
-        [SerializeField] private float minSpeed = 3.5f;
-        [SerializeField] private float maxSpeed = 6.5f;
-        [SerializeField] private float minSpawnInterval = 2.0f;
-        [SerializeField] private float maxSpawnInterval = 3.8f;
-        [SerializeField] private float spawnDistanceX = 14f;
-        [SerializeField] private float despawnDistanceX = 16f;
-        [SerializeField] private float vehicleYOffset = 0.5f;
-        [SerializeField] private int initialVehicleCount = 2;
+        [SerializeField] protected VehicleMover[] vehiclePrefabs;
+        [SerializeField] protected VehicleMover policeCarPrefab;
+        [SerializeField] protected float minSpeed = 3.5f;
+        [SerializeField] protected float maxSpeed = 6.5f;
+        [SerializeField] protected float minSpawnInterval = 2.0f;
+        [SerializeField] protected float maxSpawnInterval = 3.8f;
+        [SerializeField] protected float spawnDistanceX = 14f;
+        [SerializeField] protected float despawnDistanceX = 16f;
+        [SerializeField] protected float vehicleYOffset = 0.5f;
+        [SerializeField] protected int initialVehicleCount = 2;
 
-        private readonly List<VehicleMover> activeVehicles = new();
+        protected readonly List<VehicleMover> activeVehicles = new();
 
-        private int laneDirection = 1;
-        private float laneSpeed = 4.5f;
-        private float currentMinInterval;
-        private float currentMaxInterval;
-        private float spawnTimer;
-        private bool isActive;
+        protected int laneDirection = 1;
+        protected float laneSpeed = 4.5f;
+        protected float currentMinInterval;
+        protected float currentMaxInterval;
+        protected float spawnTimer;
+        protected bool isActive;
+
+        protected virtual bool CanSpawnNow => isActive;
+        protected virtual bool AllowPoliceSpawn => true;
 
         public override void InitLane(int rowIndex, float difficultyFactor)
         {
@@ -53,9 +57,9 @@ namespace DoNotJaywalking.Map
             ResetTimer();
         }
 
-        private void Update()
+        protected virtual void Update()
         {
-            if (!isActive || vehiclePrefabs == null || vehiclePrefabs.Length == 0)
+            if (!CanSpawnNow || vehiclePrefabs == null || vehiclePrefabs.Length == 0)
                 return;
 
             spawnTimer -= Time.deltaTime;
@@ -81,9 +85,21 @@ namespace DoNotJaywalking.Map
             }
         }
 
-        private void SpawnVehicle(float xPos)
+        protected void SpawnVehicle(float xPos)
         {
             VehicleMover prefab = vehiclePrefabs[Random.Range(0, vehiclePrefabs.Length)];
+            float speedToUse = laneSpeed;
+
+            // 수배 단계에 따라 일반 차량 대신 빠른 경찰차 출몰
+            if (AllowPoliceSpawn &&
+                policeCarPrefab != null &&
+                WantedManager.Instance != null &&
+                Random.value < WantedManager.Instance.PoliceSpawnChance)
+            {
+                prefab = policeCarPrefab;
+                speedToUse = laneSpeed * WantedManager.Instance.PoliceSpeedMultiplier;
+            }
+
             if (prefab == null) return;
 
             Vector3 spawnPos = new Vector3(xPos, transform.position.y + vehicleYOffset, transform.position.z);
@@ -91,7 +107,7 @@ namespace DoNotJaywalking.Map
                 ? PoolManager.Instance.Spawn(prefab, spawnPos, Quaternion.identity)
                 : Instantiate(prefab, spawnPos, Quaternion.identity);
 
-            vehicle.Initialize(laneSpeed, laneDirection, despawnDistanceX, HandleVehicleDespawn);
+            vehicle.Initialize(speedToUse, laneDirection, despawnDistanceX, HandleVehicleDespawn);
             activeVehicles.Add(vehicle);
         }
 

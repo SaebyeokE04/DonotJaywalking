@@ -1,0 +1,114 @@
+using UnityEngine;
+using DoNotJaywalking.Core;
+
+namespace DoNotJaywalking.Map
+{
+    public enum CrosswalkSignal
+    {
+        PedestrianGreen, // 보행자 초록불 (차량 정지, 안전)
+        PedestrianRed    // 보행자 빨간불 (차량 주행, 건너면 무단횡단!)
+    }
+
+    /// <summary>
+    /// 신호등이 있는 횡단보도 차선입니다.
+    /// 보행자 초록불일 때는 차량이 정지하고, 빨간불일 때 건너면 무단횡단 보너스 점수와 함께 수배 단계가 상승합니다.
+    /// </summary>
+    public class CrosswalkLane : RoadLane
+    {
+        [Header("Traffic Light Settings")]
+        [SerializeField] private float greenDuration = 3.2f;
+        [SerializeField] private float redDuration = 4.2f;
+        [SerializeField] private GameObject greenLightIndicator;
+        [SerializeField] private GameObject redLightIndicator;
+
+        private CrosswalkSignal currentSignal;
+        private float signalTimer;
+        private bool evaluatedByPlayer;
+
+        protected override bool CanSpawnNow => isActive && currentSignal == CrosswalkSignal.PedestrianRed;
+
+        public override void InitLane(int rowIndex, float difficultyFactor)
+        {
+            base.InitLane(rowIndex, difficultyFactor);
+
+            evaluatedByPlayer = false;
+
+            // 횡단보도마다 신호 시작 시점을 약간씩 다르게 설정
+            currentSignal = Random.value < 0.5f ? CrosswalkSignal.PedestrianGreen : CrosswalkSignal.PedestrianRed;
+            signalTimer = Random.Range(1.2f, currentSignal == CrosswalkSignal.PedestrianGreen ? greenDuration : redDuration);
+
+            ApplySignalState();
+        }
+
+        protected override void Update()
+        {
+            if (isActive)
+            {
+                signalTimer -= Time.deltaTime;
+                if (signalTimer <= 0f)
+                {
+                    ToggleSignal();
+                }
+            }
+
+            base.Update();
+        }
+
+        private void ToggleSignal()
+        {
+            if (currentSignal == CrosswalkSignal.PedestrianGreen)
+            {
+                currentSignal = CrosswalkSignal.PedestrianRed;
+                signalTimer = redDuration;
+            }
+            else
+            {
+                currentSignal = CrosswalkSignal.PedestrianGreen;
+                signalTimer = greenDuration;
+            }
+
+            ApplySignalState();
+        }
+
+        private void ApplySignalState()
+        {
+            bool isPedestrianGreen = currentSignal == CrosswalkSignal.PedestrianGreen;
+
+            if (greenLightIndicator != null) greenLightIndicator.SetActive(isPedestrianGreen);
+            if (redLightIndicator != null) redLightIndicator.SetActive(!isPedestrianGreen);
+
+            // 보행자 초록불이면 이 차선 위 차량 일시 정지, 빨간불이면 다시 주행
+            for (int i = 0; i < activeVehicles.Count; i++)
+            {
+                if (activeVehicles[i] != null)
+                {
+                    activeVehicles[i].SetStopped(isPedestrianGreen);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 플레이어가 이 횡단보도 행에 착지했을 때 신호 준수/무단횡단을 1회 판정합니다.
+        /// </summary>
+        public void OnPlayerEntered()
+        {
+            if (evaluatedByPlayer) return;
+            evaluatedByPlayer = true;
+
+            if (currentSignal == CrosswalkSignal.PedestrianRed)
+            {
+                WantedManager.Instance?.ReportJaywalk();
+            }
+            else
+            {
+                WantedManager.Instance?.ReportCleanCrossing();
+            }
+        }
+
+        public override void CleanupLane()
+        {
+            evaluatedByPlayer = false;
+            base.CleanupLane();
+        }
+    }
+}

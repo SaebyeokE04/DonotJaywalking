@@ -19,8 +19,12 @@ namespace DoNotJaywalking.Map
         [Header("Lane Prefabs")]
         [SerializeField] private SafeZoneLane safeZonePrefab;
         [SerializeField] private RoadLane roadPrefab;
-        [SerializeField] private LaneBase railPrefab;   // Day 2 Part 2에서 연결 예정
-        [SerializeField] private LaneBase riverPrefab;  // Day 2 Part 2에서 연결 예정
+        [SerializeField] private CrosswalkLane crosswalkPrefab;
+        [SerializeField] private LaneBase railPrefab;
+        [SerializeField] private LaneBase riverPrefab;
+
+        [Header("Crosswalk Settings")]
+        [SerializeField, Range(0f, 1f)] private float crosswalkChance = 0.30f;
 
         [Header("Generation Window")]
         [SerializeField] private int startBackRows = 5;
@@ -171,6 +175,13 @@ namespace DoNotJaywalking.Map
                 case LaneType.River:
                     return riverPrefab != null ? riverPrefab : roadPrefab;
                 default:
+                    // 차도 구간 중 일정 확률로 신호등 횡단보도 배치 (연속 횡단보도는 방지)
+                    if (crosswalkPrefab != null &&
+                        !(GetLaneAt(nextRowIndex - 1) is CrosswalkLane) &&
+                        Random.value < crosswalkChance)
+                    {
+                        return crosswalkPrefab;
+                    }
                     return roadPrefab;
             }
         }

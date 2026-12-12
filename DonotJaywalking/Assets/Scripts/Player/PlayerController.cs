@@ -190,6 +190,13 @@ namespace DoNotJaywalking.Player
             if (CheckRiverLanding())
                 yield break;
 
+            // 착지한 지형이 신호등 횡단보도(CrosswalkLane)면 신호 위반/준수 판정
+            if (MapGenerator.Instance != null &&
+                MapGenerator.Instance.GetLaneAt(currentGridPos.y) is CrosswalkLane crosswalkLane)
+            {
+                crosswalkLane.OnPlayerEntered();
+            }
+
             GameManager.Instance?.UpdateForwardProgress(currentGridPos.y);
 
             // 버퍼에 저장된 다음 입력이 있으면 즉시 연속 이동

@@ -1,0 +1,98 @@
+using System;
+using UnityEngine;
+
+namespace DoNotJaywalking.Core
+{
+    /// <summary>
+    /// 무단횡단 시 수배 단계(0~5)와 보너스 점수, 경찰차 출몰 확률을 관리합니다.
+    /// </summary>
+    public class WantedManager : MonoBehaviour
+    {
+        public static WantedManager Instance { get; private set; }
+
+        [Header("Wanted Settings")]
+        [SerializeField] private int maxWantedLevel = 5;
+        [SerializeField] private int jaywalkBonusScore = 5;
+        [SerializeField] private float policeSpeedMultiplier = 1.55f;
+
+        // 수배 단계(0~5)별 일반 차도 경찰차 등장 확률
+        private static readonly float[] PoliceChanceByLevel = { 0f, 0.15f, 0.30f, 0.45f, 0.65f, 0.85f };
+
+        public int WantedLevel { get; private set; }
+        public int MaxWantedLevel => maxWantedLevel;
+        public float PoliceSpeedMultiplier => policeSpeedMultiplier;
+
+        public float PoliceSpawnChance
+        {
+            get
+            {
+                if (WantedLevel <= 0) return 0f;
+                int index = Mathf.Clamp(WantedLevel, 0, PoliceChanceByLevel.Length - 1);
+                return PoliceChanceByLevel[index];
+            }
+        }
+
+        public event Action<int, int> OnWantedChanged;
+        public event Action<string, Color> OnAlertMessage;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+        }
+
+        private void Start()
+        {
+            WantedLevel = 0;
+            OnWantedChanged?.Invoke(WantedLevel, maxWantedLevel);
+        }
+
+        /// <summary>
+        /// 빨간불(보행자 적신호)에 횡단보도를 건넜을 때 호출됩니다.
+        /// 보너스 점수를 지급하고 수배 단계를 올립니다.
+        /// </summary>
+        public void ReportJaywalk()
+        {
+            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                return;
+
+            GameManager.Instance.AddBonusScore(jaywalkBonusScore);
+
+            if (WantedLevel < maxWantedLevel)
+            {
+                WantedLevel++;
+            }
+
+            OnWantedChanged?.Invoke(WantedLevel, maxWantedLevel);
+
+            string msg = WantedLevel >= maxWantedLevel
+                ? $"무단횡단! +{jaywalkBonusScore}점 (최고 수배 {WantedLevel}단계!)"
+                : $"무단횡단! +{jaywalkBonusScore}점 (수배 {WantedLevel}단계)";
+
+            OnAlertMessage?.Invoke(msg, new Color(1f, 0.3f, 0.25f));
+            Debug.Log($"[WantedManager] {msg} | 경찰차 확률: {PoliceSpawnChance * 100f:0}%");
+        }
+
+        /// <summary>
+        /// 초록불(보행자 녹색 신호)에 횡단보도를 정상적으로 건넜을 때 호출됩니다.
+        /// 수배 중이었다면 수배 단계를 1 낮춥니다.
+        /// </summary>
+        public void ReportCleanCrossing()
+        {
+            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                return;
+
+            if (WantedLevel > 0)
+            {
+                WantedLevel--;
+                OnWantedChanged?.Invoke(WantedLevel, maxWantedLevel);
+                OnAlertMessage?.Invoke($"신호 준수! 수배 감소 ({WantedLevel}단계)", new Color(0.3f, 0.95f, 0.45f));
+            }
+        }
+    }
+}
