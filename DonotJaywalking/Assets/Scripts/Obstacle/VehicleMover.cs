@@ -18,6 +18,7 @@ namespace DoNotJaywalking.Obstacle
         private bool isStopped;
 
         public string DeathReason => deathReason;
+        public bool IsStopped => isStopped;
 
         public void SetStopped(bool stopped)
         {

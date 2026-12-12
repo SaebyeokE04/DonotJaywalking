@@ -32,7 +32,7 @@ namespace DoNotJaywalking.Player
         [SerializeField] private float dashCooldown = 3.0f;
 
         [Header("Near Miss Combo (옵션 B: 아슬아슬 회피)")]
-        [SerializeField] private float nearMissRadius = 1.9f;
+        [SerializeField] private float nearMissEdgeDistance = 0.85f;
         [SerializeField] private int nearMissBaseBonus = 2;
         [SerializeField] private float nearMissComboWindow = 5.0f;
 
@@ -344,8 +344,8 @@ namespace DoNotJaywalking.Player
 
             GameManager.Instance?.UpdateForwardProgress(currentGridPos.y);
 
-            // 착지 직후 차량을 아슬아슬하게 피했는지(Near Miss) 판정
-            CheckNearMiss();
+            // 착지 직후 같은 차선(또는 방금 빠져나온 직전 칸)에서 달리는 차를 아슬아슬하게 피했는지 판정
+            CheckNearMiss(startPos, targetWorldPos);
 
             // 버퍼에 저장된 다음 입력이 있으면 즉시 연속 이동
             if (bufferedDir.HasValue)
@@ -359,22 +359,48 @@ namespace DoNotJaywalking.Player
             }
         }
 
-        private void CheckNearMiss()
+        private void CheckNearMiss(Vector3 previousPos, Vector3 currentPos)
         {
             if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
                 return;
 
+            // 1) 현재 착지한 칸과 같은 차선(Z)에서 아슬아슬하게 빗겨간 차량 체크
+            // 2) 방금 빠져나온 직전 칸과 같은 차선(Z)을 스쳐 지나간 차량 체크 (위기 탈출!)
+            if (TryTriggerNearMissAt(currentPos)) return;
+            TryTriggerNearMissAt(previousPos);
+        }
+
+        private bool TryTriggerNearMissAt(Vector3 checkPos)
+        {
+            Vector3 probeCenter = checkPos + Vector3.up * 0.5f;
+            float searchRadius = nearMissEdgeDistance + 1.5f;
+
             Collider[] hits = Physics.OverlapSphere(
-                transform.position + Vector3.up * 0.5f,
-                nearMissRadius,
+                probeCenter,
+                searchRadius,
                 ~0,
                 QueryTriggerInteraction.Collide
             );
 
             for (int i = 0; i < hits.Length; i++)
             {
-                VehicleMover vehicle = hits[i].GetComponentInParent<VehicleMover>();
-                if (vehicle == null) continue;
+                Collider col = hits[i];
+                VehicleMover vehicle = col.GetComponentInParent<VehicleMover>();
+                if (vehicle == null || vehicle.IsStopped) continue;
+
+                // 반드시 같은 차선(Z 차이 0.45 미만)에 있는 차량만 인정 -> 옆 줄/인도 대기 중 오발동 차단!
+                if (Mathf.Abs(vehicle.transform.position.z - checkPos.z) >= 0.45f)
+                    continue;
+
+                // 차량 콜라이더 표면(범퍼 끝) 기준 실제 거리가 nearMissEdgeDistance 이내일 때만 인정
+                Vector3 closest = col.ClosestPoint(probeCenter);
+                float edgeDist = Vector2.Distance(
+                    new Vector2(closest.x, closest.z),
+                    new Vector2(checkPos.x, checkPos.z)
+                );
+
+                if (edgeDist > nearMissEdgeDistance)
+                    continue;
 
                 int id = vehicle.GetInstanceID();
                 if (nearMissedVehicleIds.Contains(id)) continue;
@@ -392,8 +418,10 @@ namespace DoNotJaywalking.Player
                 int bonus = nearMissBaseBonus * nearMissCombo;
                 GameManager.Instance.AddBonusScore(bonus);
                 GameManager.Instance.ShowAlert($"아슬아슬 회피! x{nearMissCombo} (+{bonus}점)", new Color(0.3f, 0.9f, 1f));
-                return;
+                return true;
             }
+
+            return false;
         }
 
         public void ActivateFever(float duration)
