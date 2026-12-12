@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using DoNotJaywalking.Core;
 using DoNotJaywalking.Map;
@@ -23,17 +25,47 @@ namespace DoNotJaywalking.Player
         [SerializeField] private LayerMask obstacleLayer;
         [SerializeField] private float obstacleCheckRadius = 0.35f;
 
+        [Header("Dash Skill (옵션 B: 2칸 순간 대시)")]
+        [SerializeField] private int dashDistance = 2;
+        [SerializeField] private float dashDuration = 0.16f;
+        [SerializeField] private float dashHeight = 0.85f;
+        [SerializeField] private float dashCooldown = 3.0f;
+
+        [Header("Near Miss Combo (옵션 B: 아슬아슬 회피)")]
+        [SerializeField] private float nearMissRadius = 1.9f;
+        [SerializeField] private int nearMissBaseBonus = 2;
+        [SerializeField] private float nearMissComboWindow = 5.0f;
+
+        [Header("Fever Mode (옵션 C: 무적 피버타임)")]
+        [SerializeField] private int feverSmashBonus = 5;
+        [SerializeField] private Color feverGlowColor = new Color(1f, 0.85f, 0.1f);
+
         [Header("Visual (에셋 교체용 자식 모델)")]
         [SerializeField] private Transform visualModel;
 
+        public event Action<float, float> OnDashCooldownChanged;
+        public event Action<float> OnFeverTimeChanged;
+
         private Vector2Int currentGridPos;
+        private Vector2Int facingDir = Vector2Int.up;
         private bool isMoving;
+        private bool isDashing;
         private Vector2Int? bufferedDir;
         private float baseY;
         private LogMover currentLog;
         private float currentLogLocalOffset;
 
+        private float dashCooldownRemaining;
+        private float feverTimeRemaining;
+        private int nearMissCombo;
+        private float lastNearMissTime = -10f;
+        private readonly HashSet<int> nearMissedVehicleIds = new();
+
+        private Renderer visualRenderer;
+        private Color originalVisualColor = Color.white;
+
         public Vector2Int CurrentGridPos => currentGridPos;
+        public bool IsFeverActive => feverTimeRemaining > 0f;
 
         private void Start()
         {
@@ -48,6 +80,15 @@ namespace DoNotJaywalking.Player
             {
                 visualModel = transform;
             }
+
+            visualRenderer = visualModel.GetComponentInChildren<Renderer>();
+            if (visualRenderer != null && visualRenderer.material != null)
+            {
+                originalVisualColor = visualRenderer.material.color;
+            }
+
+            OnDashCooldownChanged?.Invoke(0f, dashCooldown);
+            OnFeverTimeChanged?.Invoke(0f);
         }
 
         private void Update()
@@ -55,31 +96,55 @@ namespace DoNotJaywalking.Player
             if (GameManager.Instance == null) return;
             if (GameManager.Instance.State == GameState.GameOver) return;
 
-            // 통나무 위에 서 있는 동안 통나무 속도에 맞춰 함께 이동
+            UpdateTimers();
+
+            // 통나무 위에 서 있는 동안 통나무 슬롯 위치로 부드럽게 이동
             if (!isMoving && currentLog != null)
             {
                 if (!currentLog.gameObject.activeSelf)
                 {
                     currentLog = null;
-                    GameManager.Instance.TriggerGameOver("익사");
-                    return;
+                    if (!IsFeverActive)
+                    {
+                        GameManager.Instance.TriggerGameOver("익사");
+                        return;
+                    }
                 }
-
-                // 통나무 슬롯 위치로 부드럽게 미끄러지며 함께 이동 (순간이동 느낌 제거)
-                float desiredX = currentLog.transform.position.x + currentLogLocalOffset;
-                Vector3 pos = transform.position;
-                pos.x = Mathf.Lerp(pos.x, desiredX, Time.deltaTime * 18f);
-                transform.position = pos;
-                currentGridPos.x = Mathf.RoundToInt(pos.x / stepSize);
-
-                // 통나무를 타고 화면 경계 바깥으로 밀려나면 게임오버
-                if (transform.position.x < (minGridX - 0.8f) * stepSize ||
-                    transform.position.x > (maxGridX + 0.8f) * stepSize)
+                else
                 {
-                    currentLog = null;
-                    GameManager.Instance.TriggerGameOver("강 밖으로 떠내려감");
-                    return;
+                    // 통나무 슬롯 위치로 부드럽게 미끄러지며 함께 이동 (순간이동 느낌 제거)
+                    float desiredX = currentLog.transform.position.x + currentLogLocalOffset;
+                    Vector3 pos = transform.position;
+                    pos.x = Mathf.Lerp(pos.x, desiredX, Time.deltaTime * 18f);
+                    transform.position = pos;
+                    currentGridPos.x = Mathf.RoundToInt(pos.x / stepSize);
+
+                    // 통나무를 타고 화면 경계 바깥으로 밀려나면 게임오버 (피버 무적 중엔 경계에서 자동 하차)
+                    if (transform.position.x < (minGridX - 0.8f) * stepSize ||
+                        transform.position.x > (maxGridX + 0.8f) * stepSize)
+                    {
+                        currentLog = null;
+                        if (IsFeverActive)
+                        {
+                            Vector3 clamped = transform.position;
+                            clamped.x = Mathf.Clamp(clamped.x, minGridX * stepSize, maxGridX * stepSize);
+                            transform.position = clamped;
+                            currentGridPos.x = Mathf.RoundToInt(clamped.x / stepSize);
+                        }
+                        else
+                        {
+                            GameManager.Instance.TriggerGameOver("강 밖으로 떠내려감");
+                            return;
+                        }
+                    }
                 }
+            }
+
+            // 대시 입력 체크 (Space 또는 LeftShift)
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift))
+            {
+                TryDash();
+                return;
             }
 
             Vector2Int inputDir = ReadMoveInput();
@@ -116,8 +181,85 @@ namespace DoNotJaywalking.Player
             return Vector2Int.zero;
         }
 
+        private void UpdateTimers()
+        {
+            if (dashCooldownRemaining > 0f)
+            {
+                dashCooldownRemaining = Mathf.Max(0f, dashCooldownRemaining - Time.deltaTime);
+                OnDashCooldownChanged?.Invoke(dashCooldownRemaining, dashCooldown);
+            }
+
+            if (feverTimeRemaining > 0f)
+            {
+                feverTimeRemaining = Mathf.Max(0f, feverTimeRemaining - Time.deltaTime);
+                OnFeverTimeChanged?.Invoke(feverTimeRemaining);
+
+                // 피버타임 중 황금색 깜빡임 연출
+                if (visualRenderer != null && visualRenderer.material != null)
+                {
+                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 14f);
+                    visualRenderer.material.color = Color.Lerp(originalVisualColor, feverGlowColor, pulse);
+                }
+
+                if (feverTimeRemaining <= 0f)
+                {
+                    if (visualRenderer != null && visualRenderer.material != null)
+                        visualRenderer.material.color = originalVisualColor;
+
+                    GameManager.Instance?.ShowAlert("피버타임 종료", Color.white);
+
+                    // 피버가 끝났을 때 통나무 없는 물 위에 서 있다면 익사 판정
+                    if (!isMoving)
+                    {
+                        CheckRiverLanding();
+                    }
+                }
+            }
+        }
+
+        private void TryDash()
+        {
+            if (isMoving || dashCooldownRemaining > 0f) return;
+
+            if (GameManager.Instance.State == GameState.Ready)
+            {
+                GameManager.Instance.StartGame();
+            }
+
+            Vector2Int originGrid = currentGridPos;
+            if (currentLog != null)
+            {
+                originGrid.x = Mathf.Clamp(Mathf.RoundToInt(transform.position.x / stepSize), minGridX, maxGridX);
+            }
+
+            // 바라보는 방향으로 최대 2칸(막히면 1칸) 착지 지점 탐색
+            Vector2Int bestTargetGrid = originGrid;
+            for (int step = dashDistance; step >= 1; step--)
+            {
+                Vector2Int candidate = originGrid + facingDir * step;
+                if (candidate.x < minGridX || candidate.x > maxGridX) continue;
+
+                Vector3 candidateWorld = GridToWorld(candidate);
+                if (!IsBlockedByObstacle(candidateWorld))
+                {
+                    bestTargetGrid = candidate;
+                    break;
+                }
+            }
+
+            if (bestTargetGrid == originGrid) return;
+
+            dashCooldownRemaining = dashCooldown;
+            OnDashCooldownChanged?.Invoke(dashCooldownRemaining, dashCooldown);
+
+            currentLog = null;
+            bufferedDir = null;
+            StartCoroutine(HopRoutine(bestTargetGrid, GridToWorld(bestTargetGrid), dashDuration, dashHeight, isDashMove: true));
+        }
+
         private void TryMove(Vector2Int dir)
         {
+            facingDir = dir;
             FaceDirection(dir);
 
             // 통나무 위에서 움직일 때는 현재 실제 X 위치를 기준으로 가장 가까운 그리드에서 계산
@@ -154,29 +296,31 @@ namespace DoNotJaywalking.Player
                 return;
 
             currentLog = null;
-            StartCoroutine(HopRoutine(targetGrid, targetWorldPos));
+            StartCoroutine(HopRoutine(targetGrid, targetWorldPos, hopDuration, hopHeight, isDashMove: false));
         }
 
-        private IEnumerator HopRoutine(Vector2Int targetGrid, Vector3 targetWorldPos)
+        private IEnumerator HopRoutine(Vector2Int targetGrid, Vector3 targetWorldPos, float duration, float height, bool isDashMove)
         {
             isMoving = true;
+            isDashing = isDashMove;
 
             Vector3 startPos = transform.position;
             float elapsed = 0f;
 
-            while (elapsed < hopDuration)
+            while (elapsed < duration)
             {
                 if (GameManager.Instance != null && GameManager.Instance.State == GameState.GameOver)
                 {
                     isMoving = false;
+                    isDashing = false;
                     yield break;
                 }
 
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / hopDuration);
+                float t = Mathf.Clamp01(elapsed / duration);
 
                 Vector3 nextPos = Vector3.Lerp(startPos, targetWorldPos, t);
-                nextPos.y = baseY + Mathf.Sin(t * Mathf.PI) * hopHeight;
+                nextPos.y = baseY + Mathf.Sin(t * Mathf.PI) * height;
                 transform.position = nextPos;
 
                 yield return null;
@@ -185,6 +329,7 @@ namespace DoNotJaywalking.Player
             currentGridPos = targetGrid;
             transform.position = targetWorldPos;
             isMoving = false;
+            isDashing = false;
 
             // 착지한 지형이 강(RiverLane)인지 확인하여 통나무 탑승 또는 익사 판정
             if (CheckRiverLanding())
@@ -199,6 +344,9 @@ namespace DoNotJaywalking.Player
 
             GameManager.Instance?.UpdateForwardProgress(currentGridPos.y);
 
+            // 착지 직후 차량을 아슬아슬하게 피했는지(Near Miss) 판정
+            CheckNearMiss();
+
             // 버퍼에 저장된 다음 입력이 있으면 즉시 연속 이동
             if (bufferedDir.HasValue)
             {
@@ -209,6 +357,50 @@ namespace DoNotJaywalking.Player
                     TryMove(nextDir);
                 }
             }
+        }
+
+        private void CheckNearMiss()
+        {
+            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                return;
+
+            Collider[] hits = Physics.OverlapSphere(
+                transform.position + Vector3.up * 0.5f,
+                nearMissRadius,
+                ~0,
+                QueryTriggerInteraction.Collide
+            );
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                VehicleMover vehicle = hits[i].GetComponentInParent<VehicleMover>();
+                if (vehicle == null) continue;
+
+                int id = vehicle.GetInstanceID();
+                if (nearMissedVehicleIds.Contains(id)) continue;
+
+                nearMissedVehicleIds.Add(id);
+                if (nearMissedVehicleIds.Count > 32) nearMissedVehicleIds.Clear();
+
+                if (Time.time - lastNearMissTime <= nearMissComboWindow)
+                    nearMissCombo++;
+                else
+                    nearMissCombo = 1;
+
+                lastNearMissTime = Time.time;
+
+                int bonus = nearMissBaseBonus * nearMissCombo;
+                GameManager.Instance.AddBonusScore(bonus);
+                GameManager.Instance.ShowAlert($"아슬아슬 회피! x{nearMissCombo} (+{bonus}점)", new Color(0.3f, 0.9f, 1f));
+                return;
+            }
+        }
+
+        public void ActivateFever(float duration)
+        {
+            feverTimeRemaining = Mathf.Max(feverTimeRemaining, duration);
+            OnFeverTimeChanged?.Invoke(feverTimeRemaining);
+            GameManager.Instance?.ShowAlert($"피버타임! {duration:0}초 무적!", feverGlowColor);
         }
 
         private void FaceDirection(Vector2Int dir)
@@ -240,12 +432,36 @@ namespace DoNotJaywalking.Player
 
         private void OnTriggerEnter(Collider other)
         {
+            if (TryHandleCollectible(other.gameObject)) return;
             CheckVehicleHit(other.gameObject);
         }
 
         private void OnCollisionEnter(Collision collision)
         {
+            if (TryHandleCollectible(collision.gameObject)) return;
             CheckVehicleHit(collision.gameObject);
+        }
+
+        private bool TryHandleCollectible(GameObject hitObject)
+        {
+            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                return false;
+
+            CollectibleItem item = hitObject.GetComponentInParent<CollectibleItem>();
+            if (item == null || !item.TryCollect())
+                return false;
+
+            if (item.ItemType == CollectibleType.Coin)
+            {
+                GameManager.Instance.AddCoin(1, item.BonusScore);
+                GameManager.Instance.ShowAlert($"코인 획득! +{item.BonusScore}점", new Color(1f, 0.9f, 0.25f));
+            }
+            else if (item.ItemType == CollectibleType.Fever)
+            {
+                ActivateFever(item.FeverDuration);
+            }
+
+            return true;
         }
 
         private bool CheckRiverLanding()
@@ -264,6 +480,13 @@ namespace DoNotJaywalking.Player
                     return false;
                 }
 
+                // 피버 무적 중에는 물 위를 그냥 걸어 다닐 수 있음!
+                if (IsFeverActive)
+                {
+                    currentLog = null;
+                    return false;
+                }
+
                 // 통나무 없이 물에 착지 -> 익사!
                 bufferedDir = null;
                 GameManager.Instance?.TriggerGameOver("익사");
@@ -279,12 +502,25 @@ namespace DoNotJaywalking.Player
             if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
                 return;
 
-            // VehicleMover 컴포넌트가 있는 차량/기차와 부딪히면 게임오버 처리
+            // 대시 점프 중에는 차량 위를 뛰어넘음
+            if (isDashing) return;
+
+            // VehicleMover 컴포넌트가 있는 차량/기차와 부딪히면 처리
             VehicleMover vehicle = hitObject.GetComponentInParent<VehicleMover>();
             if (vehicle != null)
             {
+                // 무적 피버타임 중이면 죽지 않고 차량을 날려버리며 보너스 점수 획득!
+                if (IsFeverActive)
+                {
+                    vehicle.ForceDespawn();
+                    GameManager.Instance.AddBonusScore(feverSmashBonus);
+                    GameManager.Instance.ShowAlert($"피버 돌파! +{feverSmashBonus}점", feverGlowColor);
+                    return;
+                }
+
                 StopAllCoroutines();
                 isMoving = false;
+                isDashing = false;
                 currentLog = null;
                 GameManager.Instance.TriggerGameOver(vehicle.DeathReason);
             }

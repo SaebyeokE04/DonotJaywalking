@@ -23,7 +23,17 @@ namespace DoNotJaywalking.Map
         [SerializeField] protected float vehicleYOffset = 0.5f;
         [SerializeField] protected int initialVehicleCount = 2;
 
+        [Header("Collectibles (옵션 C: 코인 & 피버 아이템)")]
+        [SerializeField] protected CollectibleItem coinPrefab;
+        [SerializeField] protected CollectibleItem feverPrefab;
+        [SerializeField, Range(0f, 1f)] protected float coinSpawnChance = 0.35f;
+        [SerializeField, Range(0f, 1f)] protected float feverSpawnChance = 0.025f;
+        [SerializeField] protected int itemMinGridX = -6;
+        [SerializeField] protected int itemMaxGridX = 6;
+        [SerializeField] protected float itemYOffset = 0.55f;
+
         protected readonly List<VehicleMover> activeVehicles = new();
+        protected readonly List<CollectibleItem> activeItems = new();
 
         protected int laneDirection = 1;
         protected float laneSpeed = 4.5f;
@@ -54,6 +64,7 @@ namespace DoNotJaywalking.Map
             isActive = true;
 
             SpawnInitialVehicles();
+            SpawnLaneItems();
             ResetTimer();
         }
 
@@ -121,6 +132,43 @@ namespace DoNotJaywalking.Map
                 Destroy(vehicle.gameObject);
         }
 
+        protected void SpawnLaneItems()
+        {
+            // 피버 아이템을 우선 확률 체크, 아니면 코인 확률 체크 (차선당 최대 1개)
+            CollectibleItem prefabToSpawn = null;
+            if (feverPrefab != null && Random.value < feverSpawnChance)
+            {
+                prefabToSpawn = feverPrefab;
+            }
+            else if (coinPrefab != null && Random.value < coinSpawnChance)
+            {
+                prefabToSpawn = coinPrefab;
+            }
+
+            if (prefabToSpawn == null) return;
+
+            int gridX = Random.Range(itemMinGridX, itemMaxGridX + 1);
+            float spawnY = transform.position.y + itemYOffset;
+            Vector3 spawnPos = new Vector3(gridX, spawnY, transform.position.z);
+
+            CollectibleItem item = PoolManager.Instance != null
+                ? PoolManager.Instance.Spawn(prefabToSpawn, spawnPos, Quaternion.identity)
+                : Instantiate(prefabToSpawn, spawnPos, Quaternion.identity);
+
+            item.Initialize(spawnY, HandleItemDespawn);
+            activeItems.Add(item);
+        }
+
+        private void HandleItemDespawn(CollectibleItem item)
+        {
+            activeItems.Remove(item);
+
+            if (PoolManager.Instance != null)
+                PoolManager.Instance.Despawn(item.gameObject);
+            else if (item != null)
+                Destroy(item.gameObject);
+        }
+
         public override void CleanupLane()
         {
             isActive = false;
@@ -137,6 +185,19 @@ namespace DoNotJaywalking.Map
             }
 
             activeVehicles.Clear();
+
+            for (int i = activeItems.Count - 1; i >= 0; i--)
+            {
+                CollectibleItem item = activeItems[i];
+                if (item == null) continue;
+
+                if (PoolManager.Instance != null)
+                    PoolManager.Instance.Despawn(item.gameObject);
+                else
+                    Destroy(item.gameObject);
+            }
+
+            activeItems.Clear();
         }
 
         private float GetSpawnX()

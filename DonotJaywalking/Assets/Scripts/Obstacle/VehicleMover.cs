@@ -45,14 +45,21 @@ namespace DoNotJaywalking.Obstacle
             if ((direction > 0 && transform.position.x > despawnX) ||
                 (direction < 0 && transform.position.x < -despawnX))
             {
-                if (onDespawn != null)
-                {
-                    onDespawn.Invoke(this);
-                }
-                else
-                {
-                    Destroy(gameObject);
-                }
+                ForceDespawn();
+            }
+        }
+
+        public void ForceDespawn()
+        {
+            if (onDespawn != null)
+            {
+                Action<VehicleMover> callback = onDespawn;
+                onDespawn = null;
+                callback.Invoke(this);
+            }
+            else
+            {
+                Destroy(gameObject);
             }
         }
     }

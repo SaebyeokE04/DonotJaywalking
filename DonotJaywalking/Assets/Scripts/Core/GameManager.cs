@@ -24,10 +24,13 @@ namespace DoNotJaywalking.Core
         public int Score { get; private set; }
         public int MaxForwardRow { get; private set; }
         public int BestScore { get; private set; }
+        public int Coins { get; private set; }
         public string DeathReason { get; private set; } = string.Empty;
 
         public event Action<GameState> OnStateChanged;
         public event Action<int, int> OnScoreChanged;
+        public event Action<int> OnCoinsChanged;
+        public event Action<string, Color> OnAlertMessage;
         public event Action<string> OnGameOver;
 
         private void Awake()
@@ -46,6 +49,7 @@ namespace DoNotJaywalking.Core
         {
             SetState(GameState.Ready);
             OnScoreChanged?.Invoke(Score, BestScore);
+            OnCoinsChanged?.Invoke(Coins);
         }
 
         private void Update()
@@ -84,6 +88,23 @@ namespace DoNotJaywalking.Core
         {
             if (State != GameState.Playing || amount <= 0) return;
             AddScore(amount);
+        }
+
+        public void AddCoin(int coinCount, int bonusScore)
+        {
+            if (State != GameState.Playing) return;
+            Coins += coinCount;
+            OnCoinsChanged?.Invoke(Coins);
+
+            if (bonusScore > 0)
+            {
+                AddScore(bonusScore);
+            }
+        }
+
+        public void ShowAlert(string message, Color color)
+        {
+            OnAlertMessage?.Invoke(message, color);
         }
 
         private void AddScore(int amount)

@@ -1,5 +1,6 @@
 using UnityEngine;
 using DoNotJaywalking.Core;
+using DoNotJaywalking.Player;
 
 namespace DoNotJaywalking.CameraSystem
 {
@@ -23,11 +24,13 @@ namespace DoNotJaywalking.CameraSystem
         [SerializeField] private float maxBehindDistance = 4.5f;
 
         private float currentFocusZ;
+        private PlayerController playerController;
 
         private void Start()
         {
             if (target != null)
             {
+                playerController = target.GetComponent<PlayerController>();
                 currentFocusZ = target.position.z;
                 transform.position = CalculateDesiredPosition(target.position.x, currentFocusZ);
             }
@@ -48,10 +51,17 @@ namespace DoNotJaywalking.CameraSystem
                     currentFocusZ = target.position.z;
                 }
 
-                // 플레이어가 카메라 뒤로 너무 밀려나면 게임오버
+                // 플레이어가 카메라 뒤로 너무 밀려나면 게임오버 (피버 무적 중에는 버팀!)
                 if (target.position.z < currentFocusZ - maxBehindDistance)
                 {
-                    GameManager.Instance.TriggerGameOver("시간 초과 (뒤처짐)");
+                    if (playerController != null && playerController.IsFeverActive)
+                    {
+                        currentFocusZ = target.position.z + maxBehindDistance;
+                    }
+                    else
+                    {
+                        GameManager.Instance.TriggerGameOver("시간 초과 (뒤처짐)");
+                    }
                 }
             }
 

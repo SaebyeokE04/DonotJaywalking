@@ -171,6 +171,13 @@ MonoBehaviour:
   despawnDistanceX: 16
   vehicleYOffset: 0.5
   initialVehicleCount: 2
+  coinPrefab: {fileID: 2600529198633348717, guid: 6d32ba782ce6b214ab53440fec99e858, type: 3}
+  feverPrefab: {fileID: 9138218420008659, guid: 3e6a9cf9a381a8840a9a26dc72cd30a6, type: 3}
+  coinSpawnChance: 0.35
+  feverSpawnChance: 0.025
+  itemMinGridX: -6
+  itemMaxGridX: 6
+  itemYOffset: 0.55
   greenDuration: 3.2
   redDuration: 4.2
   greenLightIndicator: {fileID: 3560910762549698537}
