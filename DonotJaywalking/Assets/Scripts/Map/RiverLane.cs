@@ -22,12 +22,69 @@ namespace DoNotJaywalking.Map
         [SerializeField] private float logYOffset = -0.05f;
         [SerializeField] private int initialLogCount = 3;
 
+        [Header("Boundary Visual (강 이탈 위험 경계선)")]
+        [SerializeField] private float dangerBoundaryX = 7.8f;
+        [SerializeField] private Color boundaryColor = new Color(1f, 0.2f, 0.15f);
+
+        private static Material sharedBoundaryMaterial;
+        private bool markersCreated;
+
         private readonly List<LogMover> activeLogs = new();
 
         private int laneDirection = 1;
         private float laneSpeed = 2.2f;
         private float spawnTimer;
         private bool isActive;
+
+        private void Awake()
+        {
+            EnsureBoundaryMarkers();
+        }
+
+        private void EnsureBoundaryMarkers()
+        {
+            if (markersCreated) return;
+            markersCreated = true;
+
+            if (sharedBoundaryMaterial == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                sharedBoundaryMaterial = new Material(shader);
+                sharedBoundaryMaterial.color = boundaryColor;
+            }
+
+            CreateBoundaryMarker("LeftDangerLine", -dangerBoundaryX);
+            CreateBoundaryMarker("RightDangerLine", dangerBoundaryX);
+        }
+
+        private void CreateBoundaryMarker(string markerName, float localX)
+        {
+            // 물 위에 떠 있는 빨간 위험 경계 라인
+            GameObject line = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            line.name = markerName;
+            line.transform.SetParent(transform, false);
+            line.transform.localPosition = new Vector3(localX, 0.05f, 0f);
+            line.transform.localScale = new Vector3(0.22f, 0.24f, 1.0f);
+
+            Collider lineCol = line.GetComponent<Collider>();
+            if (lineCol != null) Destroy(lineCol);
+
+            Renderer lineRenderer = line.GetComponent<Renderer>();
+            if (lineRenderer != null) lineRenderer.sharedMaterial = sharedBoundaryMaterial;
+
+            // 멀리서도 잘 보이도록 경계 부표 기둥 추가
+            GameObject buoy = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            buoy.name = markerName + "_Buoy";
+            buoy.transform.SetParent(transform, false);
+            buoy.transform.localPosition = new Vector3(localX, 0.32f, 0f);
+            buoy.transform.localScale = new Vector3(0.26f, 0.28f, 0.26f);
+
+            Collider buoyCol = buoy.GetComponent<Collider>();
+            if (buoyCol != null) Destroy(buoyCol);
+
+            Renderer buoyRenderer = buoy.GetComponent<Renderer>();
+            if (buoyRenderer != null) buoyRenderer.sharedMaterial = sharedBoundaryMaterial;
+        }
 
         public override void InitLane(int rowIndex, float difficultyFactor)
         {

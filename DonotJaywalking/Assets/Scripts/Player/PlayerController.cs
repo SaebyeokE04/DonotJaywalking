@@ -46,6 +46,7 @@ namespace DoNotJaywalking.Player
 
         public event Action<float, float> OnDashCooldownChanged;
         public event Action<float> OnFeverTimeChanged;
+        public event Action<int, int, float> OnNearMissCombo;
 
         private Vector2Int currentGridPos;
         private Vector2Int facingDir = Vector2Int.up;
@@ -492,27 +493,40 @@ namespace DoNotJaywalking.Player
                 if (edgeDist > nearMissEdgeDistance)
                     continue;
 
-                int id = vehicle.GetInstanceID();
-                if (nearMissedVehicleIds.Contains(id)) continue;
-
-                nearMissedVehicleIds.Add(id);
-                if (nearMissedVehicleIds.Count > 32) nearMissedVehicleIds.Clear();
-
-                if (Time.time - lastNearMissTime <= nearMissComboWindow)
-                    nearMissCombo++;
-                else
-                    nearMissCombo = 1;
-
-                lastNearMissTime = Time.time;
-
-                int bonus = nearMissBaseBonus * nearMissCombo;
-                GameManager.Instance.AddBonusScore(bonus);
-                GameManager.Instance.ShowAlert($"아슬아슬 회피! x{nearMissCombo} (+{bonus}점)", new Color(0.3f, 0.9f, 1f));
-                SoundManager.Instance?.PlayNearMiss();
-                return true;
+                if (RegisterNearMiss(vehicle))
+                    return true;
             }
 
             return false;
+        }
+
+        private bool RegisterNearMiss(VehicleMover vehicle)
+        {
+            if (vehicle == null || vehicle.IsStopped) return false;
+
+            int id = vehicle.GetInstanceID();
+            if (nearMissedVehicleIds.Contains(id)) return false;
+
+            nearMissedVehicleIds.Add(id);
+            if (nearMissedVehicleIds.Count > 32) nearMissedVehicleIds.Clear();
+
+            if (Time.time - lastNearMissTime <= nearMissComboWindow)
+                nearMissCombo++;
+            else
+                nearMissCombo = 1;
+
+            lastNearMissTime = Time.time;
+
+            int bonus = nearMissBaseBonus * nearMissCombo;
+            GameManager.Instance.AddBonusScore(bonus);
+            SoundManager.Instance?.PlayNearMiss();
+
+            if (OnNearMissCombo != null)
+                OnNearMissCombo.Invoke(nearMissCombo, bonus, nearMissComboWindow);
+            else
+                GameManager.Instance.ShowAlert($"아슬아슬 회피! x{nearMissCombo} (+{bonus}점)", new Color(0.3f, 0.9f, 1f));
+
+            return true;
         }
 
         public void ActivateFever(float duration)
@@ -625,30 +639,33 @@ namespace DoNotJaywalking.Player
             if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
                 return;
 
-            // 대시 점프 중에는 차량 위를 뛰어넘음
-            if (isDashing) return;
-
             // VehicleMover 컴포넌트가 있는 차량/기차와 부딪히면 처리
             VehicleMover vehicle = hitObject.GetComponentInParent<VehicleMover>();
-            if (vehicle != null)
-            {
-                // 무적 피버타임 중이면 죽지 않고 차량을 날려버리며 보너스 점수 획득!
-                if (IsFeverActive)
-                {
-                    vehicle.ForceDespawn();
-                    SoundManager.Instance?.PlayFeverSmash();
-                    GameManager.Instance.AddBonusScore(feverSmashBonus);
-                    GameManager.Instance.ShowAlert($"피버 돌파! +{feverSmashBonus}점", feverGlowColor);
-                    return;
-                }
+            if (vehicle == null) return;
 
-                StopAllCoroutines();
-                isMoving = false;
-                isDashing = false;
-                isWaitingDashChord = false;
-                currentLog = null;
-                GameManager.Instance.TriggerGameOver(vehicle.DeathReason);
+            // 대시 점프 중 달리는 기차/차량 위를 아슬아슬하게 뛰어넘으면 즉시 콤보 인정!
+            if (isDashing)
+            {
+                RegisterNearMiss(vehicle);
+                return;
             }
+
+            // 무적 피버타임 중이면 죽지 않고 차량을 날려버리며 보너스 점수 획득!
+            if (IsFeverActive)
+            {
+                vehicle.ForceDespawn();
+                SoundManager.Instance?.PlayFeverSmash();
+                GameManager.Instance.AddBonusScore(feverSmashBonus);
+                GameManager.Instance.ShowAlert($"피버 돌파! +{feverSmashBonus}점", feverGlowColor);
+                return;
+            }
+
+            StopAllCoroutines();
+            isMoving = false;
+            isDashing = false;
+            isWaitingDashChord = false;
+            currentLog = null;
+            GameManager.Instance.TriggerGameOver(vehicle.DeathReason);
         }
     }
 }

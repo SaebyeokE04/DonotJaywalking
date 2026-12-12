@@ -24,6 +24,7 @@ namespace DoNotJaywalking.UI
         [SerializeField] private TMP_Text coinText;
         [SerializeField] private TMP_Text dashText;
         [SerializeField] private TMP_Text feverText;
+        [SerializeField] private TMP_Text comboText;
         [SerializeField] private TMP_Text alertText;
         [SerializeField] private float alertDuration = 1.2f;
         [SerializeField] private float alertFloatDistance = 55f;
@@ -36,9 +37,12 @@ namespace DoNotJaywalking.UI
         [SerializeField] private TMP_Text deathReasonText;
 
         private Coroutine alertCoroutine;
+        private Coroutine comboCoroutine;
         private Vector2 alertBasePos;
         private Vector3 alertBaseScale = Vector3.one;
         private bool alertBaseCached;
+        private Vector3 comboBaseScale = Vector3.one;
+        private bool comboBaseCached;
 
         private void OnEnable()
         {
@@ -56,6 +60,11 @@ namespace DoNotJaywalking.UI
                 alertText.gameObject.SetActive(false);
             }
             if (feverText != null) feverText.gameObject.SetActive(false);
+            if (comboText != null)
+            {
+                CacheComboBaseTransform();
+                comboText.gameObject.SetActive(false);
+            }
 
             if (player == null)
             {
@@ -97,6 +106,7 @@ namespace DoNotJaywalking.UI
             {
                 player.OnDashCooldownChanged -= HandleDashCooldownChanged;
                 player.OnFeverTimeChanged -= HandleFeverTimeChanged;
+                player.OnNearMissCombo -= HandleNearMissCombo;
             }
         }
 
@@ -127,9 +137,11 @@ namespace DoNotJaywalking.UI
             {
                 player.OnDashCooldownChanged -= HandleDashCooldownChanged;
                 player.OnFeverTimeChanged -= HandleFeverTimeChanged;
+                player.OnNearMissCombo -= HandleNearMissCombo;
 
                 player.OnDashCooldownChanged += HandleDashCooldownChanged;
                 player.OnFeverTimeChanged += HandleFeverTimeChanged;
+                player.OnNearMissCombo += HandleNearMissCombo;
             }
         }
 
@@ -179,6 +191,76 @@ namespace DoNotJaywalking.UI
                 feverText.text = $"피버 무적! {remaining:0.0}s";
                 feverText.color = new Color(1f, 0.85f, 0.1f);
             }
+        }
+
+        private void CacheComboBaseTransform()
+        {
+            if (comboBaseCached || comboText == null) return;
+            comboBaseScale = comboText.rectTransform.localScale;
+            comboBaseCached = true;
+        }
+
+        private void HandleNearMissCombo(int combo, int bonus, float windowDuration)
+        {
+            Color comboColor = new Color(0.3f, 0.9f, 1f);
+
+            // 전용 ComboText가 아직 연결되지 않았다면 기존 AlertText로 안전하게 폴백
+            if (comboText == null)
+            {
+                HandleAlertMessage($"아슬아슬 회피! x{combo} (+{bonus}점)", comboColor);
+                return;
+            }
+
+            // 기존 콤보 페이드아웃 코루틴을 즉시 지우고 새 배수·5초 타이머로 갱신
+            if (comboCoroutine != null)
+                StopCoroutine(comboCoroutine);
+
+            comboCoroutine = StartCoroutine(ShowComboRoutine(combo, bonus, windowDuration, comboColor));
+        }
+
+        private IEnumerator ShowComboRoutine(int combo, int bonus, float duration, Color baseColor)
+        {
+            CacheComboBaseTransform();
+
+            RectTransform rect = comboText.rectTransform;
+            comboText.text = $"아슬아슬 COMBO x{combo} (+{bonus}점)";
+            baseColor.a = 1f;
+            comboText.color = baseColor;
+            comboText.gameObject.SetActive(true);
+
+            float elapsed = 0f;
+            float totalDuration = Mathf.Max(0.5f, duration);
+
+            while (elapsed < totalDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / totalDuration);
+
+                // 콤보 갱신 순간 팡! 튀어오르는 팝 연출 (0.2초)
+                if (elapsed < 0.1f)
+                {
+                    rect.localScale = comboBaseScale * Mathf.Lerp(0.85f, 1.2f, elapsed / 0.1f);
+                }
+                else if (elapsed < 0.22f)
+                {
+                    rect.localScale = comboBaseScale * Mathf.Lerp(1.2f, 1.0f, (elapsed - 0.1f) / 0.12f);
+                }
+                else
+                {
+                    rect.localScale = comboBaseScale;
+                }
+
+                // 5초(콤보 유지 시간)에 맞춰 서서히 투명해지며 남은 시간을 직관적으로 표시
+                Color faded = baseColor;
+                faded.a = Mathf.Lerp(1f, 0f, t);
+                comboText.color = faded;
+
+                yield return null;
+            }
+
+            rect.localScale = comboBaseScale;
+            comboText.gameObject.SetActive(false);
+            comboCoroutine = null;
         }
 
         private void HandleWantedChanged(int level, int maxLevel)
