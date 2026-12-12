@@ -178,8 +178,8 @@ MonoBehaviour:
   itemMinGridX: -6
   itemMaxGridX: 6
   itemYOffset: 0.55
-  greenDuration: 3.2
-  redDuration: 4.2
+  greenDuration: 2
+  redDuration: 5
   greenLightIndicator: {fileID: 3560910762549698537}
   redLightIndicator: {fileID: 6344142090068209661}
 --- !u!1 &3560910762549698537

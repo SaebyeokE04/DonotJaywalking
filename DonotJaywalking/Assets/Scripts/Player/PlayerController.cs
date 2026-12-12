@@ -30,6 +30,7 @@ namespace DoNotJaywalking.Player
         [SerializeField] private float dashDuration = 0.16f;
         [SerializeField] private float dashHeight = 0.85f;
         [SerializeField] private float dashCooldown = 3.0f;
+        [SerializeField] private float dashChordWindow = 0.055f; // 동시 입력(Space+방향키) 타이밍 오차 보정 유예 시간
 
         [Header("Near Miss Combo (옵션 B: 아슬아슬 회피)")]
         [SerializeField] private float nearMissEdgeDistance = 0.85f;
@@ -50,10 +51,14 @@ namespace DoNotJaywalking.Player
         private Vector2Int facingDir = Vector2Int.up;
         private bool isMoving;
         private bool isDashing;
+        private bool isWaitingDashChord;
         private Vector2Int? bufferedDir;
         private float baseY;
         private LogMover currentLog;
         private float currentLogLocalOffset;
+        private float lastHopStartTime = -10f;
+        private Vector2Int lastHopOriginGrid;
+        private Coroutine activeMoveCoroutine;
 
         private float dashCooldownRemaining;
         private float feverTimeRemaining;
@@ -94,7 +99,9 @@ namespace DoNotJaywalking.Player
         private void Update()
         {
             if (GameManager.Instance == null) return;
-            if (GameManager.Instance.State == GameState.GameOver) return;
+            if (GameManager.Instance.State == GameState.GameOver ||
+                GameManager.Instance.State == GameState.Paused)
+                return;
 
             UpdateTimers();
 
@@ -139,6 +146,9 @@ namespace DoNotJaywalking.Player
                     }
                 }
             }
+
+            // 동시 입력 유예 대기 중에는 일반 이동 입력을 대시 방향으로 흡수
+            if (isWaitingDashChord) return;
 
             // 대시 입력 체크 (Space 또는 LeftShift)
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift))
@@ -217,26 +227,102 @@ namespace DoNotJaywalking.Player
             }
         }
 
+        private Vector2Int ReadHeldDashDirection()
+        {
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow))
+                return Vector2Int.left;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow))
+                return Vector2Int.right;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
+                return Vector2Int.down;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow))
+                return Vector2Int.up;
+
+            return Vector2Int.zero;
+        }
+
         private void TryDash()
         {
-            if (isMoving || dashCooldownRemaining > 0f) return;
+            if (dashCooldownRemaining > 0f || isWaitingDashChord) return;
+
+            // 방향키를 Space보다 1~3프레임 먼저 눌러 일반 점프가 방금 시작된 경우 -> 그 방향 대시로 즉시 업그레이드!
+            if (isMoving)
+            {
+                if (!isDashing && Time.time - lastHopStartTime <= dashChordWindow)
+                {
+                    if (activeMoveCoroutine != null) StopCoroutine(activeMoveCoroutine);
+                    isMoving = false;
+                    ExecuteDash(facingDir, lastHopOriginGrid);
+                }
+                return;
+            }
 
             if (GameManager.Instance.State == GameState.Ready)
             {
                 GameManager.Instance.StartGame();
             }
 
+            Vector2Int heldDir = ReadHeldDashDirection();
+            if (heldDir != Vector2Int.zero)
+            {
+                ExecuteDash(heldDir, GetCurrentOriginGrid());
+            }
+            else
+            {
+                // Space를 방향키보다 1~3프레임 먼저 눌렀을 때를 대비해 0.055초간 방향키 입력을 기다림
+                StartCoroutine(DashChordRoutine());
+            }
+        }
+
+        private IEnumerator DashChordRoutine()
+        {
+            isWaitingDashChord = true;
+            float elapsed = 0f;
+            Vector2Int chosenDir = Vector2Int.up;
+
+            while (elapsed < dashChordWindow)
+            {
+                if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                {
+                    isWaitingDashChord = false;
+                    yield break;
+                }
+
+                Vector2Int heldDir = ReadHeldDashDirection();
+                if (heldDir != Vector2Int.zero)
+                {
+                    chosenDir = heldDir;
+                    break;
+                }
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            isWaitingDashChord = false;
+            ExecuteDash(chosenDir, GetCurrentOriginGrid());
+        }
+
+        private Vector2Int GetCurrentOriginGrid()
+        {
             Vector2Int originGrid = currentGridPos;
             if (currentLog != null)
             {
                 originGrid.x = Mathf.Clamp(Mathf.RoundToInt(transform.position.x / stepSize), minGridX, maxGridX);
             }
+            return originGrid;
+        }
 
-            // 바라보는 방향으로 최대 2칸(막히면 1칸) 착지 지점 탐색
+        private void ExecuteDash(Vector2Int dashDir, Vector2Int originGrid)
+        {
+            facingDir = dashDir;
+            FaceDirection(dashDir);
+
+            // 선택한 대시 방향으로 최대 2칸(막히면 1칸) 착지 지점 탐색
             Vector2Int bestTargetGrid = originGrid;
             for (int step = dashDistance; step >= 1; step--)
             {
-                Vector2Int candidate = originGrid + facingDir * step;
+                Vector2Int candidate = originGrid + dashDir * step;
                 if (candidate.x < minGridX || candidate.x > maxGridX) continue;
 
                 Vector3 candidateWorld = GridToWorld(candidate);
@@ -254,7 +340,8 @@ namespace DoNotJaywalking.Player
 
             currentLog = null;
             bufferedDir = null;
-            StartCoroutine(HopRoutine(bestTargetGrid, GridToWorld(bestTargetGrid), dashDuration, dashHeight, isDashMove: true));
+            SoundManager.Instance?.PlayDash();
+            activeMoveCoroutine = StartCoroutine(HopRoutine(bestTargetGrid, GridToWorld(bestTargetGrid), dashDuration, dashHeight, isDashMove: true));
         }
 
         private void TryMove(Vector2Int dir)
@@ -296,7 +383,10 @@ namespace DoNotJaywalking.Player
                 return;
 
             currentLog = null;
-            StartCoroutine(HopRoutine(targetGrid, targetWorldPos, hopDuration, hopHeight, isDashMove: false));
+            lastHopStartTime = Time.time;
+            lastHopOriginGrid = originGrid;
+            SoundManager.Instance?.PlayHop();
+            activeMoveCoroutine = StartCoroutine(HopRoutine(targetGrid, targetWorldPos, hopDuration, hopHeight, isDashMove: false));
         }
 
         private IEnumerator HopRoutine(Vector2Int targetGrid, Vector3 targetWorldPos, float duration, float height, bool isDashMove)
@@ -332,7 +422,7 @@ namespace DoNotJaywalking.Player
             isDashing = false;
 
             // 착지한 지형이 강(RiverLane)인지 확인하여 통나무 탑승 또는 익사 판정
-            if (CheckRiverLanding())
+            if (CheckRiverLanding(isDashMove))
                 yield break;
 
             // 착지한 지형이 신호등 횡단보도(CrosswalkLane)면 신호 위반/준수 판정
@@ -418,6 +508,7 @@ namespace DoNotJaywalking.Player
                 int bonus = nearMissBaseBonus * nearMissCombo;
                 GameManager.Instance.AddBonusScore(bonus);
                 GameManager.Instance.ShowAlert($"아슬아슬 회피! x{nearMissCombo} (+{bonus}점)", new Color(0.3f, 0.9f, 1f));
+                SoundManager.Instance?.PlayNearMiss();
                 return true;
             }
 
@@ -428,6 +519,7 @@ namespace DoNotJaywalking.Player
         {
             feverTimeRemaining = Mathf.Max(feverTimeRemaining, duration);
             OnFeverTimeChanged?.Invoke(feverTimeRemaining);
+            SoundManager.Instance?.PlayFeverStart();
             GameManager.Instance?.ShowAlert($"피버타임! {duration:0}초 무적!", feverGlowColor);
         }
 
@@ -482,6 +574,7 @@ namespace DoNotJaywalking.Player
             if (item.ItemType == CollectibleType.Coin)
             {
                 GameManager.Instance.AddCoin(1, item.BonusScore);
+                SoundManager.Instance?.PlayCoin();
                 GameManager.Instance.ShowAlert($"코인 획득! +{item.BonusScore}점", new Color(1f, 0.9f, 0.25f));
             }
             else if (item.ItemType == CollectibleType.Fever)
@@ -492,14 +585,16 @@ namespace DoNotJaywalking.Player
             return true;
         }
 
-        private bool CheckRiverLanding()
+        private bool CheckRiverLanding(bool isDashLanding = false)
         {
             if (MapGenerator.Instance == null) return false;
 
             LaneBase lane = MapGenerator.Instance.GetLaneAt(currentGridPos.y);
             if (lane is RiverLane riverLane)
             {
-                LogMover log = riverLane.FindLogAt(transform.position.x);
+                // 대시 착지 시 공중 체공 시간 동안 통나무가 이동하는 오차를 보정해 넉넉하게 판정
+                float margin = isDashLanding ? 0.85f : 0.5f;
+                LogMover log = riverLane.FindLogAt(transform.position.x, margin);
                 if (log != null)
                 {
                     currentLog = log;
@@ -541,6 +636,7 @@ namespace DoNotJaywalking.Player
                 if (IsFeverActive)
                 {
                     vehicle.ForceDespawn();
+                    SoundManager.Instance?.PlayFeverSmash();
                     GameManager.Instance.AddBonusScore(feverSmashBonus);
                     GameManager.Instance.ShowAlert($"피버 돌파! +{feverSmashBonus}점", feverGlowColor);
                     return;
@@ -549,6 +645,7 @@ namespace DoNotJaywalking.Player
                 StopAllCoroutines();
                 isMoving = false;
                 isDashing = false;
+                isWaitingDashChord = false;
                 currentLog = null;
                 GameManager.Instance.TriggerGameOver(vehicle.DeathReason);
             }

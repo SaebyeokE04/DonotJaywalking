@@ -14,6 +14,7 @@ namespace DoNotJaywalking.UI
         [Header("Panels")]
         [SerializeField] private GameObject titlePanel;
         [SerializeField] private GameObject hudPanel;
+        [SerializeField] private GameObject pausePanel;
         [SerializeField] private GameObject gameOverPanel;
 
         [Header("HUD Texts")]
@@ -135,7 +136,8 @@ namespace DoNotJaywalking.UI
         private void HandleStateChanged(GameState state)
         {
             if (titlePanel != null) titlePanel.SetActive(state == GameState.Ready);
-            if (hudPanel != null) hudPanel.SetActive(state == GameState.Playing);
+            if (hudPanel != null) hudPanel.SetActive(state == GameState.Playing || state == GameState.Paused);
+            if (pausePanel != null) pausePanel.SetActive(state == GameState.Paused);
             if (gameOverPanel != null) gameOverPanel.SetActive(state == GameState.GameOver);
         }
 
@@ -283,9 +285,19 @@ namespace DoNotJaywalking.UI
             GameManager.Instance?.StartGame();
         }
 
+        public void OnClickResumeButton()
+        {
+            GameManager.Instance?.TogglePause();
+        }
+
         public void OnClickRestartButton()
         {
             GameManager.Instance?.RestartGame();
+        }
+
+        public void OnClickMuteButton()
+        {
+            SoundManager.Instance?.ToggleMute();
         }
     }
 }

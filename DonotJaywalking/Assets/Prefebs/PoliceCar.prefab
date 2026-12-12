@@ -129,3 +129,4 @@ MonoBehaviour:
   direction: 1
   despawnX: 16
   deathReason: "\uACBD\uCC30 \uB2E8\uC18D \uC801\uBC1C!"
+  ignoreTrafficLight: 1

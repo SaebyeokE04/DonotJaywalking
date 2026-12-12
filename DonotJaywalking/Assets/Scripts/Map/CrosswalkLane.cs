@@ -16,8 +16,8 @@ namespace DoNotJaywalking.Map
     public class CrosswalkLane : RoadLane
     {
         [Header("Traffic Light Settings")]
-        [SerializeField] private float greenDuration = 3.2f;
-        [SerializeField] private float redDuration = 4.2f;
+        [SerializeField] private float greenDuration = 2.0f; // 안전한 시간 (차량 빨간불 정지)
+        [SerializeField] private float redDuration = 5.0f;   // 위험한 시간 (차량 초록불 주행 · 무단횡단)
         [SerializeField] private GameObject greenLightIndicator;
         [SerializeField] private GameObject redLightIndicator;
 
@@ -72,17 +72,18 @@ namespace DoNotJaywalking.Map
 
         private void ApplySignalState()
         {
-            bool isPedestrianGreen = currentSignal == CrosswalkSignal.PedestrianGreen;
+            bool isVehicleStop = currentSignal == CrosswalkSignal.PedestrianGreen;
 
-            if (greenLightIndicator != null) greenLightIndicator.SetActive(isPedestrianGreen);
-            if (redLightIndicator != null) redLightIndicator.SetActive(!isPedestrianGreen);
+            // 차량 신호등 기준: 차가 멈출 때(보행자 안전) 빨간불, 차가 달릴 때(건너면 무단횡단) 초록불
+            if (redLightIndicator != null) redLightIndicator.SetActive(isVehicleStop);
+            if (greenLightIndicator != null) greenLightIndicator.SetActive(!isVehicleStop);
 
-            // 보행자 초록불이면 이 차선 위 차량 일시 정지, 빨간불이면 다시 주행
+            // 차량 정지 신호(빨간불)면 일반 차량 일시 정지 (경찰차는 ignoreTrafficLight로 무시!)
             for (int i = 0; i < activeVehicles.Count; i++)
             {
                 if (activeVehicles[i] != null)
                 {
-                    activeVehicles[i].SetStopped(isPedestrianGreen);
+                    activeVehicles[i].SetStopped(isVehicleStop);
                 }
             }
         }

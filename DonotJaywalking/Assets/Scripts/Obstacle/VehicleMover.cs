@@ -13,6 +13,7 @@ namespace DoNotJaywalking.Obstacle
         [SerializeField] private int direction = 1; // +1: 오른쪽, -1: 왼쪽
         [SerializeField] private float despawnX = 16f;
         [SerializeField] private string deathReason = "교통사고";
+        [SerializeField] private bool ignoreTrafficLight;
 
         private Action<VehicleMover> onDespawn;
         private bool isStopped;
@@ -22,6 +23,8 @@ namespace DoNotJaywalking.Obstacle
 
         public void SetStopped(bool stopped)
         {
+            // 긴급 출동 경찰차 등은 신호등 정지 신호를 무시하고 그대로 돌진!
+            if (stopped && ignoreTrafficLight) return;
             isStopped = stopped;
         }
 

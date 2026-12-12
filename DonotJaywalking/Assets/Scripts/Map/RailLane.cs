@@ -61,7 +61,8 @@ namespace DoNotJaywalking.Map
 
             while (true)
             {
-                // 1) 전조 연출: 경보등 깜빡임
+                // 1) 전조 연출: 경보등 깜빡임 + 기차 경보음
+                SoundManager.Instance?.PlayTrainWarning();
                 float elapsed = 0f;
                 bool lightOn = false;
 

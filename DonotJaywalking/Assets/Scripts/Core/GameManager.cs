@@ -8,6 +8,7 @@ namespace DoNotJaywalking.Core
     {
         Ready,
         Playing,
+        Paused,
         GameOver
     }
 
@@ -42,6 +43,7 @@ namespace DoNotJaywalking.Core
             }
 
             Instance = this;
+            Time.timeScale = 1f;
             BestScore = PlayerPrefs.GetInt(BestScoreKey, 0);
         }
 
@@ -54,9 +56,29 @@ namespace DoNotJaywalking.Core
 
         private void Update()
         {
-            if (State == GameState.GameOver && Input.GetKeyDown(KeyCode.R))
+            if (Input.GetKeyDown(KeyCode.Escape) && (State == GameState.Playing || State == GameState.Paused))
+            {
+                TogglePause();
+                return;
+            }
+
+            if ((State == GameState.GameOver || State == GameState.Paused) && Input.GetKeyDown(KeyCode.R))
             {
                 RestartGame();
+            }
+        }
+
+        public void TogglePause()
+        {
+            if (State == GameState.Playing)
+            {
+                Time.timeScale = 0f;
+                SetState(GameState.Paused);
+            }
+            else if (State == GameState.Paused)
+            {
+                Time.timeScale = 1f;
+                SetState(GameState.Playing);
             }
         }
 
@@ -123,15 +145,18 @@ namespace DoNotJaywalking.Core
         {
             if (State == GameState.GameOver) return;
 
+            Time.timeScale = 1f;
             DeathReason = reason;
             PlayerPrefs.Save();
             SetState(GameState.GameOver);
+            SoundManager.Instance?.PlayGameOver();
             OnGameOver?.Invoke(reason);
             Debug.Log($"[GameManager] 게임오버: {reason} | 최종 점수: {Score} (최고: {BestScore})");
         }
 
         public void RestartGame()
         {
+            Time.timeScale = 1f;
             Scene currentScene = SceneManager.GetActiveScene();
             SceneManager.LoadScene(currentScene.buildIndex);
         }

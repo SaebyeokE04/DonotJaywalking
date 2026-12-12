@@ -14,13 +14,14 @@ namespace DoNotJaywalking.Core
         [SerializeField] private int maxWantedLevel = 5;
         [SerializeField] private int jaywalkBonusScore = 5;
         [SerializeField] private float policeSpeedMultiplier = 1.55f;
+        [SerializeField] private float policeSpeedBonusPerLevel = 0.2f; // 수배 1단계 오를 때마다 경찰차 속도 배율 추가 상승
 
         // 수배 단계(0~5)별 일반 차도 경찰차 등장 확률
         private static readonly float[] PoliceChanceByLevel = { 0f, 0.15f, 0.30f, 0.45f, 0.65f, 0.85f };
 
         public int WantedLevel { get; private set; }
         public int MaxWantedLevel => maxWantedLevel;
-        public float PoliceSpeedMultiplier => policeSpeedMultiplier;
+        public float PoliceSpeedMultiplier => policeSpeedMultiplier + Mathf.Max(0, WantedLevel - 1) * policeSpeedBonusPerLevel;
 
         public float PoliceSpawnChance
         {
@@ -75,6 +76,7 @@ namespace DoNotJaywalking.Core
                 : $"무단횡단! +{jaywalkBonusScore}점 (수배 {WantedLevel}단계)";
 
             OnAlertMessage?.Invoke(msg, new Color(1f, 0.3f, 0.25f));
+            SoundManager.Instance?.PlayJaywalk();
             Debug.Log($"[WantedManager] {msg} | 경찰차 확률: {PoliceSpawnChance * 100f:0}%");
         }
 
@@ -92,6 +94,7 @@ namespace DoNotJaywalking.Core
                 WantedLevel--;
                 OnWantedChanged?.Invoke(WantedLevel, maxWantedLevel);
                 OnAlertMessage?.Invoke($"신호 준수! 수배 감소 ({WantedLevel}단계)", new Color(0.3f, 0.95f, 0.45f));
+                SoundManager.Instance?.PlayCleanCross();
             }
         }
     }
