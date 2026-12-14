@@ -125,5 +125,27 @@ namespace DoNotJaywalking.Core
                 SoundManager.Instance?.PlayCleanCross();
             }
         }
+
+        /// <summary>
+        /// 수배 면제 아이템 획득 시 수배 단계를 amount만큼 낮춥니다.
+        /// 이미 수배가 0이면 false를 반환해 대체 보너스 점수를 지급할 수 있게 합니다.
+        /// </summary>
+        public bool ReduceWanted(int amount)
+        {
+            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                return false;
+
+            if (WantedLevel <= 0 || amount <= 0)
+                return false;
+
+            int before = WantedLevel;
+            WantedLevel = Mathf.Max(0, WantedLevel - amount);
+            int reduced = before - WantedLevel;
+
+            OnWantedChanged?.Invoke(WantedLevel, maxWantedLevel);
+            OnAlertMessage?.Invoke($"수배 면제! 수배 -{reduced} ({WantedLevel}단계)", new Color(0.35f, 0.85f, 1f));
+            SoundManager.Instance?.PlayCleanCross();
+            return true;
+        }
     }
 }

@@ -6,7 +6,8 @@ namespace DoNotJaywalking.Obstacle
     public enum CollectibleType
     {
         Coin,
-        Fever
+        Fever,
+        ClearWanted
     }
 
     /// <summary>
@@ -18,6 +19,7 @@ namespace DoNotJaywalking.Obstacle
         [SerializeField] private CollectibleType itemType = CollectibleType.Coin;
         [SerializeField] private int bonusScore = 3;
         [SerializeField] private float feverDuration = 5f;
+        [SerializeField] private int wantedReduceAmount = 2; // ClearWanted 아이템: 수배 감소량
         [SerializeField] private float rotateSpeed = 120f;
         [SerializeField] private float bobAmplitude = 0.12f;
         [SerializeField] private float bobSpeed = 3.5f;
@@ -30,6 +32,7 @@ namespace DoNotJaywalking.Obstacle
         public CollectibleType ItemType => itemType;
         public int BonusScore => bonusScore;
         public float FeverDuration => feverDuration;
+        public int WantedReduceAmount => wantedReduceAmount;
 
         public void Initialize(float spawnY, Action<CollectibleItem> despawnCallback)
         {

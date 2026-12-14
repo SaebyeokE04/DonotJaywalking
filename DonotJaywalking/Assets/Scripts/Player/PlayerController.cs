@@ -24,6 +24,8 @@ namespace DoNotJaywalking.Player
         [Header("Collision & Obstacles")]
         [SerializeField] private LayerMask obstacleLayer;
         [SerializeField] private float obstacleCheckRadius = 0.35f;
+        [SerializeField] private float normalLogLandingMargin = 0.3f; // 일반 점프 통나무 착지 여유 마진
+        [SerializeField] private float dashLogLandingMargin = 0.55f;  // 대시 착지 통나무 여유 마진
 
         [Header("Dash Skill (옵션 B: 2칸 순간 대시)")]
         [SerializeField] private int dashDistance = 2;
@@ -75,6 +77,7 @@ namespace DoNotJaywalking.Player
         private GameObject feverAuraRoot;
         private Renderer[] feverAuraRenderers;
         private Material feverAuraMaterial;
+        private CharacterProceduralAnimator proceduralAnimator;
 
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
@@ -112,6 +115,14 @@ namespace DoNotJaywalking.Player
             }
 
             CreateFeverAura();
+
+            // Kenney 캐릭터 본(팔·다리·몸통)을 자동 탐색해 T-포즈 해제 및 점프 애니메이션 적용
+            proceduralAnimator = GetComponent<CharacterProceduralAnimator>();
+            if (proceduralAnimator == null)
+            {
+                proceduralAnimator = gameObject.AddComponent<CharacterProceduralAnimator>();
+            }
+            proceduralAnimator.Initialize(visualModel);
 
             OnDashCooldownChanged?.Invoke(0f, dashCooldown);
             OnFeverTimeChanged?.Invoke(0f);
@@ -550,6 +561,7 @@ namespace DoNotJaywalking.Player
         {
             isMoving = true;
             isDashing = isDashMove;
+            proceduralAnimator?.OnJumpStart();
 
             Vector3 startPos = transform.position;
             float elapsed = 0f;
@@ -577,6 +589,7 @@ namespace DoNotJaywalking.Player
             transform.position = targetWorldPos;
             isMoving = false;
             isDashing = false;
+            proceduralAnimator?.OnJumpLand();
 
             // 착지한 지형이 강(RiverLane)인지 확인하여 통나무 탑승 또는 익사 판정
             if (CheckRiverLanding(isDashMove))
@@ -775,6 +788,18 @@ namespace DoNotJaywalking.Player
             {
                 ActivateFever(item.FeverDuration);
             }
+            else if (item.ItemType == CollectibleType.ClearWanted)
+            {
+                bool reduced = WantedManager.Instance != null &&
+                               WantedManager.Instance.ReduceWanted(item.WantedReduceAmount);
+                if (!reduced)
+                {
+                    int fallbackBonus = Mathf.Max(10, item.BonusScore);
+                    GameManager.Instance.AddBonusScore(fallbackBonus);
+                    SoundManager.Instance?.PlayCoin();
+                    GameManager.Instance.ShowAlert($"수배 면제 보너스! +{fallbackBonus}점", new Color(0.35f, 0.85f, 1f));
+                }
+            }
 
             return true;
         }
@@ -786,8 +811,8 @@ namespace DoNotJaywalking.Player
             LaneBase lane = MapGenerator.Instance.GetLaneAt(currentGridPos.y);
             if (lane is RiverLane riverLane)
             {
-                // 대시 착지 시 공중 체공 시간 동안 통나무가 이동하는 오차를 보정해 넉넉하게 판정
-                float margin = isDashLanding ? 0.85f : 0.5f;
+                // 대시 착지 시 공중 체공 시간 동안 통나무가 이동하는 오차를 보정해 판정
+                float margin = isDashLanding ? dashLogLandingMargin : normalLogLandingMargin;
                 LogMover log = riverLane.FindLogAt(transform.position.x, margin);
                 if (log != null)
                 {

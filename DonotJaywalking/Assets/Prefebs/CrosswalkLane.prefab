@@ -180,8 +180,10 @@ MonoBehaviour:
   minVehicleGap: 0.65
   coinPrefab: {fileID: 2600529198633348717, guid: 6d32ba782ce6b214ab53440fec99e858, type: 3}
   feverPrefab: {fileID: 9138218420008659, guid: 3e6a9cf9a381a8840a9a26dc72cd30a6, type: 3}
+  clearWantedPrefab: {fileID: 9138218420008659, guid: 16d5565a88cb40a4db8ae4fb6d2a0237, type: 3}
   coinSpawnChance: 0.35
   feverSpawnChance: 0.025
+  clearWantedSpawnChance: 0.04
   itemMinGridX: -6
   itemMaxGridX: 6
   itemYOffset: 0.55

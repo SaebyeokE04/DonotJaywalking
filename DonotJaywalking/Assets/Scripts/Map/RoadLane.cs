@@ -24,11 +24,13 @@ namespace DoNotJaywalking.Map
         [SerializeField] protected int initialVehicleCount = 2;
         [SerializeField] protected float minVehicleGap = 0.65f; // 앞차와 겹치지 않도록 유지할 최소 안전거리
 
-        [Header("Collectibles (옵션 C: 코인 & 피버 아이템)")]
+        [Header("Collectibles (옵션 C: 코인 · 피버 · 수배 면제 아이템)")]
         [SerializeField] protected CollectibleItem coinPrefab;
         [SerializeField] protected CollectibleItem feverPrefab;
+        [SerializeField] protected CollectibleItem clearWantedPrefab;
         [SerializeField, Range(0f, 1f)] protected float coinSpawnChance = 0.35f;
         [SerializeField, Range(0f, 1f)] protected float feverSpawnChance = 0.025f;
+        [SerializeField, Range(0f, 1f)] protected float clearWantedSpawnChance = 0.04f;
         [SerializeField] protected int itemMinGridX = -6;
         [SerializeField] protected int itemMaxGridX = 6;
         [SerializeField] protected float itemYOffset = 0.55f;
@@ -229,11 +231,15 @@ namespace DoNotJaywalking.Map
 
         protected void SpawnLaneItems()
         {
-            // 피버 아이템을 우선 확률 체크, 아니면 코인 확률 체크 (차선당 최대 1개)
+            // 피버 -> 수배 면제 -> 코인 순으로 확률 체크 (차선당 최대 1개)
             CollectibleItem prefabToSpawn = null;
             if (feverPrefab != null && Random.value < feverSpawnChance)
             {
                 prefabToSpawn = feverPrefab;
+            }
+            else if (clearWantedPrefab != null && Random.value < clearWantedSpawnChance)
+            {
+                prefabToSpawn = clearWantedPrefab;
             }
             else if (coinPrefab != null && Random.value < coinSpawnChance)
             {

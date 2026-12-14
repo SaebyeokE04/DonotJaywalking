@@ -679,7 +679,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 56
+  field of view: 53
   orthographic: 0
   orthographic size: 7
   m_Depth: -1
@@ -2004,6 +2004,7 @@ GameObject:
   - component: {fileID: 803794596}
   - component: {fileID: 803794595}
   - component: {fileID: 803794594}
+  - component: {fileID: 803794598}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2080,6 +2081,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   obstacleCheckRadius: 0.35
+  normalLogLandingMargin: 0.3
+  dashLogLandingMargin: 0.55
   dashDistance: 2
   dashDuration: 0.16
   dashHeight: 0.85
@@ -2108,6 +2111,22 @@ Transform:
   - {fileID: 614295506}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &803794598
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 803794593}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dad5989761b7e424bbf80d685dba8460, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DoNotJaywalking.Player.CharacterProceduralAnimator
+  armDownAngleZ: 72
+  jumpSwingAngle: 60
+  idleBounceSpeed: 4.5
+  idleBounceAmount: 0.2
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
