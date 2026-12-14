@@ -53,6 +53,34 @@ namespace DoNotJaywalking.Core
             OnWantedChanged?.Invoke(WantedLevel, maxWantedLevel);
         }
 
+#if UNITY_EDITOR
+        private void Update()
+        {
+            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                return;
+
+            // 에디터 테스트 전용: F2 수배 +1 / F3 수배 -1 (최종 빌드에서는 자동 제외)
+            if (Input.GetKeyDown(KeyCode.F2))
+            {
+                SetWantedLevelDebug(WantedLevel + 1);
+            }
+            else if (Input.GetKeyDown(KeyCode.F3))
+            {
+                SetWantedLevelDebug(WantedLevel - 1);
+            }
+        }
+
+        private void SetWantedLevelDebug(int newLevel)
+        {
+            int clamped = Mathf.Clamp(newLevel, 0, maxWantedLevel);
+            if (clamped == WantedLevel) return;
+
+            WantedLevel = clamped;
+            OnWantedChanged?.Invoke(WantedLevel, maxWantedLevel);
+            Debug.Log($"[WantedManager][DEBUG] 수배 단계 변경: {WantedLevel}/{maxWantedLevel} (경찰차 확률: {PoliceSpawnChance * 100f:0}%)");
+        }
+#endif
+
         /// <summary>
         /// 빨간불(보행자 적신호)에 횡단보도를 건넜을 때 호출됩니다.
         /// 보너스 점수를 지급하고 수배 단계를 올립니다.

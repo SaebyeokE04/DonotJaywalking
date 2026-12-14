@@ -701,7 +701,9 @@ MonoBehaviour:
   xFollowRatio: 0.55
   maxCameraX: 4.5
   autoScrollSpeed: 0.8
-  maxBehindDistance: 4.5
+  maxAutoScrollSpeed: 2.6
+  scoreForMaxScrollSpeed: 500
+  maxBehindDistance: 5.5
 --- !u!1 &363439051
 GameObject:
   m_ObjectHideFlags: 0
@@ -4377,7 +4379,7 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 549885395}
+  - {fileID: 1166365425}
   - {fileID: 803794597}
   - {fileID: 1876019813}
   - {fileID: 1720409062}
-  - {fileID: 1166365425}

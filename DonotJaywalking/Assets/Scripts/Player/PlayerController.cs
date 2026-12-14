@@ -39,6 +39,7 @@ namespace DoNotJaywalking.Player
 
         [Header("Fever Mode (옵션 C: 무적 피버타임)")]
         [SerializeField] private int feverSmashBonus = 5;
+        [SerializeField] private float feverEndGraceDuration = 0.5f; // 피버 종료 직후 안전 착지용 무적 유예 시간
         [SerializeField] private Color feverGlowColor = new Color(1f, 0.85f, 0.1f);
 
         [Header("Visual (에셋 교체용 자식 모델)")]
@@ -63,6 +64,7 @@ namespace DoNotJaywalking.Player
 
         private float dashCooldownRemaining;
         private float feverTimeRemaining;
+        private float feverGraceRemaining;
         private int nearMissCombo;
         private float lastNearMissTime = -10f;
         private readonly HashSet<int> nearMissedVehicleIds = new();
@@ -72,6 +74,7 @@ namespace DoNotJaywalking.Player
 
         public Vector2Int CurrentGridPos => currentGridPos;
         public bool IsFeverActive => feverTimeRemaining > 0f;
+        public bool IsInvincible => feverTimeRemaining > 0f || feverGraceRemaining > 0f;
 
         private void Start()
         {
@@ -112,7 +115,7 @@ namespace DoNotJaywalking.Player
                 if (!currentLog.gameObject.activeSelf)
                 {
                     currentLog = null;
-                    if (!IsFeverActive)
+                    if (!IsInvincible)
                     {
                         GameManager.Instance.TriggerGameOver("익사");
                         return;
@@ -127,12 +130,12 @@ namespace DoNotJaywalking.Player
                     transform.position = pos;
                     currentGridPos.x = Mathf.RoundToInt(pos.x / stepSize);
 
-                    // 통나무를 타고 화면 경계 바깥으로 밀려나면 게임오버 (피버 무적 중엔 경계에서 자동 하차)
+                    // 통나무를 타고 화면 경계 바깥으로 밀려나면 게임오버 (피버/유예 무적 중엔 경계에서 자동 하차)
                     if (transform.position.x < (minGridX - 0.8f) * stepSize ||
                         transform.position.x > (maxGridX + 0.8f) * stepSize)
                     {
                         currentLog = null;
-                        if (IsFeverActive)
+                        if (IsInvincible)
                         {
                             Vector3 clamped = transform.position;
                             clamped.x = Mathf.Clamp(clamped.x, minGridX * stepSize, maxGridX * stepSize);
@@ -214,12 +217,28 @@ namespace DoNotJaywalking.Player
 
                 if (feverTimeRemaining <= 0f)
                 {
+                    // 피버 종료 직후 강/차선 위에서 억울하게 즉사하지 않도록 0.5초 안전 착지 유예 부여
+                    feverGraceRemaining = feverEndGraceDuration;
+                    GameManager.Instance?.ShowAlert("피버 종료!", Color.white);
+                }
+            }
+            else if (feverGraceRemaining > 0f)
+            {
+                feverGraceRemaining = Mathf.Max(0f, feverGraceRemaining - Time.deltaTime);
+
+                // 유예 시간 동안 빠르게 반짝이며 곧 무적이 끝남을 예고
+                if (visualRenderer != null && visualRenderer.material != null)
+                {
+                    float fastPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 32f);
+                    visualRenderer.material.color = Color.Lerp(originalVisualColor, Color.white, fastPulse);
+                }
+
+                if (feverGraceRemaining <= 0f)
+                {
                     if (visualRenderer != null && visualRenderer.material != null)
                         visualRenderer.material.color = originalVisualColor;
 
-                    GameManager.Instance?.ShowAlert("피버타임 종료", Color.white);
-
-                    // 피버가 끝났을 때 통나무 없는 물 위에 서 있다면 익사 판정
+                    // 유예까지 끝났을 때 통나무 없는 물 위에 남아 있다면 익사 판정
                     if (!isMoving)
                     {
                         CheckRiverLanding();
@@ -327,7 +346,7 @@ namespace DoNotJaywalking.Player
                 if (candidate.x < minGridX || candidate.x > maxGridX) continue;
 
                 Vector3 candidateWorld = GridToWorld(candidate);
-                if (!IsBlockedByObstacle(candidateWorld))
+                if (!IsBlockedByObstacle(candidateWorld) && !IsBlockedByStoppedVehicle(candidateWorld))
                 {
                     bestTargetGrid = candidate;
                     break;
@@ -379,8 +398,8 @@ namespace DoNotJaywalking.Player
                 targetWorldPos = GridToWorld(targetGrid);
             }
 
-            // 정적 장애물(나무, 바리케이드 등) 체크
-            if (IsBlockedByObstacle(targetWorldPos))
+            // 정적 장애물(나무, 바리케이드 등) 또는 신호등에 정차 중인 차량 체크
+            if (IsBlockedByObstacle(targetWorldPos) || IsBlockedByStoppedVehicle(targetWorldPos))
                 return;
 
             currentLog = null;
@@ -554,6 +573,27 @@ namespace DoNotJaywalking.Player
             return Physics.CheckSphere(checkCenter, obstacleCheckRadius, obstacleLayer, QueryTriggerInteraction.Ignore);
         }
 
+        /// <summary>
+        /// 신호등에 멈춰 서 있는 차량은 즉사(교통사고) 대신 정적 장애물처럼 진입을 막아
+        /// 플레이어가 자연스럽게 옆으로 피해 지나갈 수 있게 합니다.
+        /// </summary>
+        private bool IsBlockedByStoppedVehicle(Vector3 targetWorldPos)
+        {
+            Vector3 checkCenter = targetWorldPos + Vector3.up * 0.5f;
+            Collider[] hits = Physics.OverlapSphere(checkCenter, obstacleCheckRadius, ~0, QueryTriggerInteraction.Collide);
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                VehicleMover vehicle = hits[i].GetComponentInParent<VehicleMover>();
+                if (vehicle != null && vehicle.IsStopped)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private Vector3 GridToWorld(Vector2Int gridPos)
         {
             return new Vector3(gridPos.x * stepSize, baseY, gridPos.y * stepSize);
@@ -617,8 +657,8 @@ namespace DoNotJaywalking.Player
                     return false;
                 }
 
-                // 피버 무적 중에는 물 위를 그냥 걸어 다닐 수 있음!
-                if (IsFeverActive)
+                // 피버 또는 종료 직후 유예 무적 중에는 물 위를 그냥 걸어 다닐 수 있음!
+                if (IsInvincible)
                 {
                     currentLog = null;
                     return false;
@@ -643,6 +683,9 @@ namespace DoNotJaywalking.Player
             VehicleMover vehicle = hitObject.GetComponentInParent<VehicleMover>();
             if (vehicle == null) return;
 
+            // 신호등 정차 중이거나 출발 직후 0.3초 유예 시간 동안은 교통사고로 즉사하지 않음
+            if (!vehicle.IsLethal) return;
+
             // 대시 점프 중 달리는 기차/차량 위를 아슬아슬하게 뛰어넘으면 즉시 콤보 인정!
             if (isDashing)
             {
@@ -659,6 +702,9 @@ namespace DoNotJaywalking.Player
                 GameManager.Instance.ShowAlert($"피버 돌파! +{feverSmashBonus}점", feverGlowColor);
                 return;
             }
+
+            // 피버 종료 직후 0.5초 안전 유예 중에는 충돌 즉사 방지 (차량 돌파 보너스는 없음)
+            if (IsInvincible) return;
 
             StopAllCoroutines();
             isMoving = false;

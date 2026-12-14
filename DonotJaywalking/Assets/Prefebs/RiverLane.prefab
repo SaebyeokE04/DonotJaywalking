@@ -160,10 +160,10 @@ MonoBehaviour:
   laneType: 0
   logPrefabs:
   - {fileID: 2107553529573951415, guid: 944440f7e5d4806409190abc472febb4, type: 3}
-  minSpeed: 1.8
-  maxSpeed: 3.2
-  minSpawnInterval: 2.4
-  maxSpawnInterval: 3.8
+  minSpeed: 1.6
+  maxSpeed: 3.8
+  minSpawnInterval: 1.6
+  maxSpawnInterval: 4.2
   spawnDistanceX: 14
   despawnDistanceX: 16
   logYOffset: -0.05

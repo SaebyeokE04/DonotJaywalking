@@ -26,6 +26,7 @@ namespace DoNotJaywalking.Map
         private bool evaluatedByPlayer;
 
         protected override bool CanSpawnNow => isActive && currentSignal == CrosswalkSignal.PedestrianRed;
+        protected override bool AllowPoliceSpawn => false; // 횡단보도에는 경찰차 미생성 (일반 차도 단속 전용)
 
         public override void InitLane(int rowIndex, float difficultyFactor)
         {

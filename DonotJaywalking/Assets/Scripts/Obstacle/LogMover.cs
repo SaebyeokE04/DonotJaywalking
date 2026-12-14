@@ -17,7 +17,22 @@ namespace DoNotJaywalking.Obstacle
         private Collider logCollider;
         private Action<LogMover> onDespawn;
 
+        public float Speed => speed;
+        public int Direction => direction;
         public float VelocityX => direction * speed;
+
+        public void SetSpeed(float newSpeed)
+        {
+            speed = Mathf.Max(0.5f, newSpeed);
+        }
+
+        public float GetHalfWidth()
+        {
+            if (logCollider != null)
+                return logCollider.bounds.extents.x;
+
+            return Mathf.Abs(transform.lossyScale.x) * 0.5f;
+        }
 
         private void Awake()
         {

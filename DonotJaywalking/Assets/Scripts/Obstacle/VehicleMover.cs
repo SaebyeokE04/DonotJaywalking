@@ -14,17 +14,58 @@ namespace DoNotJaywalking.Obstacle
         [SerializeField] private float despawnX = 16f;
         [SerializeField] private string deathReason = "교통사고";
         [SerializeField] private bool ignoreTrafficLight;
+        [SerializeField] private float resumeGraceDuration = 0.3f; // 신호 출발 직후 피격 유예 시간
 
         private Action<VehicleMover> onDespawn;
+        private Collider vehicleCollider;
         private bool isStopped;
+        private bool isBlockedByAhead;
+        private float resumeGraceTimer;
 
+        public float Speed => speed;
         public string DeathReason => deathReason;
-        public bool IsStopped => isStopped;
+        public bool IsPolice => ignoreTrafficLight;
+        public bool IsStopped => isStopped || isBlockedByAhead;
+        public bool IsLethal => !IsStopped && resumeGraceTimer <= 0f;
+
+        private void Awake()
+        {
+            vehicleCollider = GetComponentInChildren<Collider>();
+        }
+
+        public float GetHalfLengthX()
+        {
+            if (vehicleCollider != null)
+                return vehicleCollider.bounds.extents.x;
+
+            return Mathf.Abs(transform.lossyScale.z) * 0.5f;
+        }
+
+        public void SetSpeed(float newSpeed)
+        {
+            speed = Mathf.Max(0.5f, newSpeed);
+        }
+
+        public void SetBlockedByAhead(bool blocked)
+        {
+            if (isBlockedByAhead && !blocked && !isStopped)
+            {
+                resumeGraceTimer = resumeGraceDuration;
+            }
+            isBlockedByAhead = blocked;
+        }
 
         public void SetStopped(bool stopped)
         {
             // 긴급 출동 경찰차 등은 신호등 정지 신호를 무시하고 그대로 돌진!
             if (stopped && ignoreTrafficLight) return;
+
+            // 정차 상태에서 다시 출발하는 순간 0.3초 피격 유예 시간 부여
+            if (isStopped && !stopped)
+            {
+                resumeGraceTimer = resumeGraceDuration;
+            }
+
             isStopped = stopped;
         }
 
@@ -35,6 +76,8 @@ namespace DoNotJaywalking.Obstacle
             despawnX = Mathf.Abs(despawnLimitX);
             onDespawn = despawnCallback;
             isStopped = false;
+            isBlockedByAhead = false;
+            resumeGraceTimer = 0f;
 
             // 진행 방향에 맞춰 차량 회전
             transform.rotation = Quaternion.LookRotation(Vector3.right * direction, Vector3.up);
@@ -42,7 +85,12 @@ namespace DoNotJaywalking.Obstacle
 
         private void Update()
         {
-            if (isStopped) return;
+            if (IsStopped) return;
+
+            if (resumeGraceTimer > 0f)
+            {
+                resumeGraceTimer = Mathf.Max(0f, resumeGraceTimer - Time.deltaTime);
+            }
 
             transform.Translate(Vector3.right * (direction * speed * Time.deltaTime), Space.World);
 

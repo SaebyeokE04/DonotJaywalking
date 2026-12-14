@@ -13,10 +13,12 @@ namespace DoNotJaywalking.Map
     {
         [Header("Log Settings")]
         [SerializeField] private LogMover[] logPrefabs;
-        [SerializeField] private float minSpeed = 1.8f;
-        [SerializeField] private float maxSpeed = 3.2f;
-        [SerializeField] private float minSpawnInterval = 2.4f;
-        [SerializeField] private float maxSpawnInterval = 3.8f;
+        [SerializeField] private float minSpeed = 1.6f;
+        [SerializeField] private float maxSpeed = 3.8f;
+        [SerializeField, Range(0f, 0.5f)] private float perLogSpeedVariance = 0.25f; // 통나무 개별 속도 랜덤 편차 (±25%)
+        [SerializeField] private float minSpawnInterval = 1.6f;
+        [SerializeField] private float maxSpawnInterval = 4.2f;
+        [SerializeField] private float minLogGap = 0.35f; // 뒤 통나무가 앞 통나무를 뚫고 겹치지 않게 최소 간격 유지
         [SerializeField] private float spawnDistanceX = 14f;
         [SerializeField] private float despawnDistanceX = 16f;
         [SerializeField] private float logYOffset = -0.05f;
@@ -109,11 +111,42 @@ namespace DoNotJaywalking.Map
             if (!isActive || logPrefabs == null || logPrefabs.Length == 0)
                 return;
 
+            PreventLogOverlap();
+
             spawnTimer -= Time.deltaTime;
             if (spawnTimer <= 0f)
             {
                 SpawnLog(GetSpawnX());
                 ResetTimer();
+            }
+        }
+
+        /// <summary>
+        /// 통나무마다 개별 랜덤 속도를 주더라도, 빠른 통나무가 앞의 느린 통나무를
+        /// 뚫고 지나가지(겹치지) 않도록 가까이 붙으면 앞 통나무 속도에 맞춥니다.
+        /// </summary>
+        private void PreventLogOverlap()
+        {
+            for (int i = 0; i < activeLogs.Count; i++)
+            {
+                LogMover behind = activeLogs[i];
+                if (behind == null || !behind.gameObject.activeSelf) continue;
+
+                for (int j = 0; j < activeLogs.Count; j++)
+                {
+                    if (i == j) continue;
+                    LogMover ahead = activeLogs[j];
+                    if (ahead == null || !ahead.gameObject.activeSelf) continue;
+
+                    float forwardDelta = (ahead.transform.position.x - behind.transform.position.x) * laneDirection;
+                    if (forwardDelta <= 0f) continue;
+
+                    float minCenterDist = behind.GetHalfWidth() + ahead.GetHalfWidth() + minLogGap;
+                    if (forwardDelta <= minCenterDist && behind.Speed > ahead.Speed)
+                    {
+                        behind.SetSpeed(ahead.Speed);
+                    }
+                }
             }
         }
 
@@ -142,7 +175,9 @@ namespace DoNotJaywalking.Map
                 ? PoolManager.Instance.Spawn(prefab, spawnPos, Quaternion.identity)
                 : Instantiate(prefab, spawnPos, Quaternion.identity);
 
-            log.Initialize(laneSpeed, laneDirection, despawnDistanceX, HandleLogDespawn);
+            float randomFactor = Random.Range(1f - perLogSpeedVariance, 1f + perLogSpeedVariance);
+            float individualSpeed = Mathf.Max(1.0f, laneSpeed * randomFactor);
+            log.Initialize(individualSpeed, laneDirection, despawnDistanceX, HandleLogDespawn);
             activeLogs.Add(log);
         }
 

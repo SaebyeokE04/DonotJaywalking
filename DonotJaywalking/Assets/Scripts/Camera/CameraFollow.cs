@@ -21,6 +21,8 @@ namespace DoNotJaywalking.CameraSystem
 
         [Header("Auto Scroll Pressure")]
         [SerializeField] private float autoScrollSpeed = 0.8f;
+        [SerializeField] private float maxAutoScrollSpeed = 2.6f;
+        [SerializeField] private float scoreForMaxScrollSpeed = 250f;
         [SerializeField] private float maxBehindDistance = 4.5f;
 
         private float currentFocusZ;
@@ -42,8 +44,10 @@ namespace DoNotJaywalking.CameraSystem
 
             if (GameManager.Instance.State == GameState.Playing)
             {
-                // 서서히 전진하여 무한 대기를 방지
-                currentFocusZ += autoScrollSpeed * Time.deltaTime;
+                // 점수가 높아질수록 카메라 자동 스크롤 속도가 점진적으로 빨라짐
+                float speedProgress = Mathf.Clamp01(GameManager.Instance.Score / Mathf.Max(1f, scoreForMaxScrollSpeed));
+                float currentScrollSpeed = Mathf.Lerp(autoScrollSpeed, maxAutoScrollSpeed, speedProgress);
+                currentFocusZ += currentScrollSpeed * Time.deltaTime;
 
                 // 플레이어가 더 앞서가면 카메라 기준선도 즉시 따라감
                 if (target.position.z > currentFocusZ)
@@ -51,10 +55,10 @@ namespace DoNotJaywalking.CameraSystem
                     currentFocusZ = target.position.z;
                 }
 
-                // 플레이어가 카메라 뒤로 너무 밀려나면 게임오버 (피버 무적 중에는 버팀!)
+                // 플레이어가 카메라 뒤로 너무 밀려나면 게임오버 (피버/종료 유예 무적 중에는 버팀!)
                 if (target.position.z < currentFocusZ - maxBehindDistance)
                 {
-                    if (playerController != null && playerController.IsFeverActive)
+                    if (playerController != null && playerController.IsInvincible)
                     {
                         currentFocusZ = target.position.z + maxBehindDistance;
                     }

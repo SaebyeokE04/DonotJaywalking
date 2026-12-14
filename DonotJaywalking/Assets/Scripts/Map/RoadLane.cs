@@ -22,6 +22,7 @@ namespace DoNotJaywalking.Map
         [SerializeField] protected float despawnDistanceX = 16f;
         [SerializeField] protected float vehicleYOffset = 0.5f;
         [SerializeField] protected int initialVehicleCount = 2;
+        [SerializeField] protected float minVehicleGap = 0.65f; // 앞차와 겹치지 않도록 유지할 최소 안전거리
 
         [Header("Collectibles (옵션 C: 코인 & 피버 아이템)")]
         [SerializeField] protected CollectibleItem coinPrefab;
@@ -41,9 +42,49 @@ namespace DoNotJaywalking.Map
         protected float currentMaxInterval;
         protected float spawnTimer;
         protected bool isActive;
+        protected bool isPoliceLane;
+        private int lastWantedLevel;
 
         protected virtual bool CanSpawnNow => isActive;
         protected virtual bool AllowPoliceSpawn => true;
+
+        private void OnEnable()
+        {
+            if (WantedManager.Instance != null)
+            {
+                WantedManager.Instance.OnWantedChanged -= HandleWantedChanged;
+                WantedManager.Instance.OnWantedChanged += HandleWantedChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (WantedManager.Instance != null)
+            {
+                WantedManager.Instance.OnWantedChanged -= HandleWantedChanged;
+            }
+        }
+
+        private void HandleWantedChanged(int newLevel, int maxLevel)
+        {
+            if (!isActive || !AllowPoliceSpawn || policeCarPrefab == null || WantedManager.Instance == null)
+                return;
+
+            // 수배 단계가 올라간 순간, 이미 앞에 깔려 있던 차선들도 즉시 확률을 다시 굴려 경찰차 출동!
+            if (newLevel > lastWantedLevel && !isPoliceLane)
+            {
+                if (Random.value < WantedManager.Instance.PoliceSpawnChance)
+                {
+                    isPoliceLane = true;
+                }
+            }
+            else if (newLevel <= 0)
+            {
+                isPoliceLane = false;
+            }
+
+            lastWantedLevel = newLevel;
+        }
 
         public override void InitLane(int rowIndex, float difficultyFactor)
         {
@@ -61,6 +102,19 @@ namespace DoNotJaywalking.Map
             currentMinInterval = Mathf.Max(0.9f, minSpawnInterval * intervalMultiplier);
             currentMaxInterval = Mathf.Max(currentMinInterval + 0.4f, maxSpawnInterval * intervalMultiplier);
 
+            // 수배 단계 확률에 따라 이 차선 자체를 '경찰 단속 전용 차선'으로 지정
+            lastWantedLevel = WantedManager.Instance != null ? WantedManager.Instance.WantedLevel : 0;
+            isPoliceLane = AllowPoliceSpawn &&
+                           policeCarPrefab != null &&
+                           WantedManager.Instance != null &&
+                           Random.value < WantedManager.Instance.PoliceSpawnChance;
+
+            if (WantedManager.Instance != null)
+            {
+                WantedManager.Instance.OnWantedChanged -= HandleWantedChanged;
+                WantedManager.Instance.OnWantedChanged += HandleWantedChanged;
+            }
+
             isActive = true;
 
             SpawnInitialVehicles();
@@ -70,6 +124,11 @@ namespace DoNotJaywalking.Map
 
         protected virtual void Update()
         {
+            if (isActive)
+            {
+                PreventVehicleOverlap();
+            }
+
             if (!CanSpawnNow || vehiclePrefabs == null || vehiclePrefabs.Length == 0)
                 return;
 
@@ -78,6 +137,46 @@ namespace DoNotJaywalking.Map
             {
                 SpawnVehicle(GetSpawnX());
                 ResetTimer();
+            }
+        }
+
+        /// <summary>
+        /// 같은 차선에서 빠른 차량(경찰차 등)이 앞의 느린 차나 정차 중인 차를
+        /// 뚫고 지나가지 않도록 앞차와의 거리를 유지합니다.
+        /// </summary>
+        protected void PreventVehicleOverlap()
+        {
+            for (int i = 0; i < activeVehicles.Count; i++)
+            {
+                VehicleMover behind = activeVehicles[i];
+                if (behind == null || !behind.gameObject.activeSelf) continue;
+
+                bool blockedByFront = false;
+
+                for (int j = 0; j < activeVehicles.Count; j++)
+                {
+                    if (i == j) continue;
+                    VehicleMover ahead = activeVehicles[j];
+                    if (ahead == null || !ahead.gameObject.activeSelf) continue;
+
+                    float forwardDelta = (ahead.transform.position.x - behind.transform.position.x) * laneDirection;
+                    if (forwardDelta <= 0f) continue;
+
+                    float minCenterDist = behind.GetHalfLengthX() + ahead.GetHalfLengthX() + minVehicleGap;
+                    if (forwardDelta <= minCenterDist)
+                    {
+                        if (ahead.IsStopped)
+                        {
+                            blockedByFront = true;
+                        }
+                        else if (behind.Speed > ahead.Speed)
+                        {
+                            behind.SetSpeed(ahead.Speed);
+                        }
+                    }
+                }
+
+                behind.SetBlockedByAhead(blockedByFront);
             }
         }
 
@@ -101,11 +200,7 @@ namespace DoNotJaywalking.Map
             VehicleMover prefab = vehiclePrefabs[Random.Range(0, vehiclePrefabs.Length)];
             float speedToUse = laneSpeed;
 
-            // 수배 단계에 따라 일반 차량 대신 빠른 경찰차 출몰
-            if (AllowPoliceSpawn &&
-                policeCarPrefab != null &&
-                WantedManager.Instance != null &&
-                Random.value < WantedManager.Instance.PoliceSpawnChance)
+            if (isPoliceLane && policeCarPrefab != null && WantedManager.Instance != null)
             {
                 prefab = policeCarPrefab;
                 speedToUse = laneSpeed * WantedManager.Instance.PoliceSpeedMultiplier;
@@ -172,6 +267,7 @@ namespace DoNotJaywalking.Map
         public override void CleanupLane()
         {
             isActive = false;
+            isPoliceLane = false;
 
             for (int i = activeVehicles.Count - 1; i >= 0; i--)
             {

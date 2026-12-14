@@ -66,6 +66,14 @@ namespace DoNotJaywalking.Core
             {
                 RestartGame();
             }
+
+#if UNITY_EDITOR
+            // 에디터 테스트 전용: F1 키로 점수 +50 (최종 .exe 빌드에서는 자동 제외됨)
+            if (State == GameState.Playing && Input.GetKeyDown(KeyCode.F1))
+            {
+                AddBonusScore(50);
+            }
+#endif
         }
 
         public void TogglePause()
