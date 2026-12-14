@@ -169,6 +169,12 @@ MonoBehaviour:
   despawnDistanceX: 28
   trainYOffset: 0.65
   warningIndicator: {fileID: 5252320291541893516}
+  trackSegmentPrefab: {fileID: 919132149155446097, guid: 3679086c5e56e844794d1ccf4435aca6, type: 3}
+  trackSpanX: 20
+  trackSpacing: 1
+  trackYOffset: 0.01
+  trackRotationY: 90
+  trackScale: {x: 1, y: 1, z: 1}
 --- !u!1 &5252320291541893516
 GameObject:
   m_ObjectHideFlags: 0

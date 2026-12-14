@@ -1522,7 +1522,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DoNotJaywalking.Core.WantedManager
   maxWantedLevel: 5
   jaywalkBonusScore: 5
-  policeSpeedMultiplier: 2.6
+  policeSpeedMultiplier: 1.4
   policeSpeedBonusPerLevel: 0.2
 --- !u!114 &549885398
 MonoBehaviour:

@@ -25,11 +25,45 @@ namespace DoNotJaywalking.Map
         [Header("Warning Visual (경보등 오브젝트)")]
         [SerializeField] private GameObject warningIndicator;
 
+        [Header("Track Visual (철로 모델 자동 타일링)")]
+        [SerializeField] private GameObject trackSegmentPrefab;
+        [SerializeField] private float trackSpanX = 20f;
+        [SerializeField] private float trackSpacing = 1f;
+        [SerializeField] private float trackYOffset = 0.01f;
+        [SerializeField] private float trackRotationY = 90f;
+        [SerializeField] private Vector3 trackScale = Vector3.one;
+
+        private bool tracksCreated;
         private int laneDirection = 1;
         private float currentMinCooldown;
         private float currentMaxCooldown;
         private VehicleMover activeTrain;
         private Coroutine cycleRoutine;
+
+        private void Awake()
+        {
+            EnsureRailTracks();
+        }
+
+        private void EnsureRailTracks()
+        {
+            if (tracksCreated || trackSegmentPrefab == null) return;
+            tracksCreated = true;
+
+            Transform container = new GameObject("RailTracks").transform;
+            container.SetParent(transform, false);
+
+            Quaternion rot = Quaternion.Euler(0f, trackRotationY, 0f);
+            float step = Mathf.Max(0.25f, trackSpacing);
+
+            for (float x = -trackSpanX; x <= trackSpanX + 0.01f; x += step)
+            {
+                GameObject seg = Instantiate(trackSegmentPrefab, container);
+                seg.transform.localPosition = new Vector3(x, trackYOffset, 0f);
+                seg.transform.localRotation = rot;
+                seg.transform.localScale = trackScale;
+            }
+        }
 
         public override void InitLane(int rowIndex, float difficultyFactor)
         {

@@ -21,12 +21,64 @@ namespace DoNotJaywalking.Map
         [SerializeField] private GameObject greenLightIndicator;
         [SerializeField] private GameObject redLightIndicator;
 
+        [Header("Crosswalk Visual (흰색 횡단보도 줄무늬 자동 생성)")]
+        [SerializeField] private bool createZebraStripes = true;
+        [SerializeField] private float stripeRangeX = 20f;
+        [SerializeField] private float stripeSpacing = 3.0f;
+
+        private static Material sharedStripeMaterial;
+        private bool stripesCreated;
+
         private CrosswalkSignal currentSignal;
         private float signalTimer;
         private bool evaluatedByPlayer;
 
         protected override bool CanSpawnNow => isActive && currentSignal == CrosswalkSignal.PedestrianRed;
         protected override bool AllowPoliceSpawn => false; // 횡단보도에는 경찰차 미생성 (일반 차도 단속 전용)
+
+        private void Awake()
+        {
+            EnsureCrosswalkStripes();
+        }
+
+        private void EnsureCrosswalkStripes()
+        {
+            if (!createZebraStripes || stripesCreated) return;
+            stripesCreated = true;
+
+            if (sharedStripeMaterial == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                sharedStripeMaterial = new Material(shader);
+                sharedStripeMaterial.color = new Color(0.96f, 0.96f, 0.96f);
+            }
+
+            Transform container = new GameObject("ZebraStripes").transform;
+            container.SetParent(transform, false);
+
+            for (float x = -stripeRangeX; x <= stripeRangeX + 0.01f; x += stripeSpacing)
+            {
+                CreateStripe(container, x, -0.34f);
+                CreateStripe(container, x, -0.115f);
+                CreateStripe(container, x, 0.115f);
+                CreateStripe(container, x, 0.34f);
+            }
+        }
+
+        private void CreateStripe(Transform parent, float localX, float localZ)
+        {
+            GameObject stripe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stripe.name = "Stripe";
+            stripe.transform.SetParent(parent, false);
+            stripe.transform.localPosition = new Vector3(localX, 0.015f, localZ);
+            stripe.transform.localScale = new Vector3(1.0f, 0.02f, 0.11f);
+
+            Collider col = stripe.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            Renderer r = stripe.GetComponent<Renderer>();
+            if (r != null) r.sharedMaterial = sharedStripeMaterial;
+        }
 
         public override void InitLane(int rowIndex, float difficultyFactor)
         {

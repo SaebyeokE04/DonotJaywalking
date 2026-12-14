@@ -13,9 +13,10 @@ namespace DoNotJaywalking.Map
     {
         [Header("Static Obstacles")]
         [SerializeField] private GameObject[] obstaclePrefabs;
+        [SerializeField] private GameObject[] borderObstaclePrefabs; // 양옆 경계 숲 전용 (비어있으면 obstaclePrefabs[0] 통일 사용)
         [SerializeField] private int minGridX = -7;
         [SerializeField] private int maxGridX = 7;
-        [SerializeField] private int borderPadding = 6; // 플레이 구역 바깥쪽 경계 장애물 칸 수
+        [SerializeField] private int borderPadding = 12; // 플레이 구역 바깥쪽 땅 끝까지 경계 숲 채우기
         [SerializeField, Range(0f, 0.7f)] private float obstacleChance = 0.25f;
         [SerializeField] private int minOpenColumns = 4;
         [SerializeField] private float obstacleYOffset = 0.5f;
@@ -45,11 +46,11 @@ namespace DoNotJaywalking.Map
             if (obstaclePrefabs == null || obstaclePrefabs.Length == 0)
                 return;
 
-            // 1) 플레이 가능 구역 바깥쪽 양옆에 경계 장애물 배치 (시각적 경계)
+            // 1) 플레이 가능 구역 바깥쪽 양옆에 경계 숲 배치 (통일된 나무로 깔끔하게!)
             for (int i = 1; i <= borderPadding; i++)
             {
-                SpawnObstacleAt(minGridX - i, recordInsideGrid: false);
-                SpawnObstacleAt(maxGridX + i, recordInsideGrid: false);
+                SpawnObstacleAt(minGridX - i, recordInsideGrid: false, isBorder: true);
+                SpawnObstacleAt(maxGridX + i, recordInsideGrid: false, isBorder: true);
             }
 
             // 2) 플레이 가능 구역 내부에 랜덤 정적 장애물 배치 (소프트락 방지 규칙 적용)
@@ -82,15 +83,27 @@ namespace DoNotJaywalking.Map
 
                 if (Random.value < obstacleChance)
                 {
-                    SpawnObstacleAt(x, recordInsideGrid: true);
+                    SpawnObstacleAt(x, recordInsideGrid: true, isBorder: false);
                     placedCount++;
                 }
             }
         }
 
-        private void SpawnObstacleAt(int gridX, bool recordInsideGrid)
+        private void SpawnObstacleAt(int gridX, bool recordInsideGrid, bool isBorder)
         {
-            GameObject prefab = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
+            GameObject prefab;
+            if (isBorder)
+            {
+                if (borderObstaclePrefabs != null && borderObstaclePrefabs.Length > 0)
+                    prefab = borderObstaclePrefabs[Random.Range(0, borderObstaclePrefabs.Length)];
+                else
+                    prefab = obstaclePrefabs[0];
+            }
+            else
+            {
+                prefab = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
+            }
+
             if (prefab == null) return;
 
             Vector3 pos = new Vector3(gridX, transform.position.y + obstacleYOffset, transform.position.z);

@@ -160,9 +160,15 @@ MonoBehaviour:
   laneType: 0
   obstaclePrefabs:
   - {fileID: 6496864049079628234, guid: 683efd81524b74849ae73837a0a1e384, type: 3}
+  - {fileID: 6496864049079628234, guid: 60f386fdc9d34444f90bb6b34337d190, type: 3}
+  - {fileID: 6496864049079628234, guid: 66d862e08e665044da8a295e955a6141, type: 3}
+  - {fileID: 6496864049079628234, guid: 6509d7e560cc99a4fb358e1ed6b863cb, type: 3}
+  - {fileID: 6496864049079628234, guid: da2f3d1e53fe3f549a45593051c12c39, type: 3}
+  borderObstaclePrefabs:
+  - {fileID: 6496864049079628234, guid: 66d862e08e665044da8a295e955a6141, type: 3}
   minGridX: -7
   maxGridX: 7
-  borderPadding: 6
+  borderPadding: 12
   obstacleChance: 0.28
   minOpenColumns: 3
   obstacleYOffset: 0.5
