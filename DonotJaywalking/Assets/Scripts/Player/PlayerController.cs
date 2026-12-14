@@ -69,8 +69,14 @@ namespace DoNotJaywalking.Player
         private float lastNearMissTime = -10f;
         private readonly HashSet<int> nearMissedVehicleIds = new();
 
-        private Renderer visualRenderer;
-        private Color originalVisualColor = Color.white;
+        private Renderer[] visualRenderers;
+        private Color[] originalVisualColors;
+        private Vector3 originalVisualScale = Vector3.one;
+        private GameObject feverAuraRoot;
+        private Renderer[] feverAuraRenderers;
+        private Material feverAuraMaterial;
+
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         public Vector2Int CurrentGridPos => currentGridPos;
         public bool IsFeverActive => feverTimeRemaining > 0f;
@@ -90,14 +96,69 @@ namespace DoNotJaywalking.Player
                 visualModel = transform;
             }
 
-            visualRenderer = visualModel.GetComponentInChildren<Renderer>();
-            if (visualRenderer != null && visualRenderer.material != null)
+            originalVisualScale = visualModel.localScale;
+            visualRenderers = visualModel.GetComponentsInChildren<Renderer>();
+            originalVisualColors = new Color[visualRenderers.Length];
+            for (int i = 0; i < visualRenderers.Length; i++)
             {
-                originalVisualColor = visualRenderer.material.color;
+                if (visualRenderers[i] != null && visualRenderers[i].material != null)
+                {
+                    originalVisualColors[i] = visualRenderers[i].material.color;
+                }
+                else
+                {
+                    originalVisualColors[i] = Color.white;
+                }
             }
+
+            CreateFeverAura();
 
             OnDashCooldownChanged?.Invoke(0f, dashCooldown);
             OnFeverTimeChanged?.Invoke(0f);
+        }
+
+        /// <summary>
+        /// 피버 무적 상태를 캐릭터만 보고도 한눈에 알 수 있도록 발밑 황금 회전 오라 링을 생성합니다.
+        /// </summary>
+        private void CreateFeverAura()
+        {
+            feverAuraRoot = new GameObject("FeverAura");
+            feverAuraRoot.transform.SetParent(transform, false);
+            feverAuraRoot.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color") ?? Shader.Find("Standard");
+            feverAuraMaterial = new Material(shader);
+            feverAuraMaterial.color = feverGlowColor;
+
+            // 바닥에 납작하게 퍼지는 황금 원판 + 회전하는 4개의 빛 조각으로 확실한 무적 오라 연출
+            List<Renderer> auraList = new();
+
+            GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disc.name = "AuraDisc";
+            disc.transform.SetParent(feverAuraRoot.transform, false);
+            disc.transform.localScale = new Vector3(1.45f, 0.03f, 1.45f);
+            Destroy(disc.GetComponent<Collider>());
+            Renderer discRenderer = disc.GetComponent<Renderer>();
+            discRenderer.sharedMaterial = feverAuraMaterial;
+            auraList.Add(discRenderer);
+
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = i * 90f * Mathf.Deg2Rad;
+                GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                orb.name = $"AuraSpark_{i}";
+                orb.transform.SetParent(feverAuraRoot.transform, false);
+                orb.transform.localPosition = new Vector3(Mathf.Cos(angle) * 0.72f, 0.35f, Mathf.Sin(angle) * 0.72f);
+                orb.transform.localScale = new Vector3(0.18f, 0.18f, 0.18f);
+                orb.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+                Destroy(orb.GetComponent<Collider>());
+                Renderer orbRenderer = orb.GetComponent<Renderer>();
+                orbRenderer.sharedMaterial = feverAuraMaterial;
+                auraList.Add(orbRenderer);
+            }
+
+            feverAuraRenderers = auraList.ToArray();
+            feverAuraRoot.SetActive(false);
         }
 
         private void Update()
@@ -150,6 +211,14 @@ namespace DoNotJaywalking.Player
                     }
                 }
             }
+
+#if UNITY_EDITOR
+            // 에디터 테스트 전용: F4 키로 피버 무적(3초) 즉시 발동 (최종 빌드에서는 자동 제외)
+            if (GameManager.Instance.State == GameState.Playing && Input.GetKeyDown(KeyCode.F4))
+            {
+                ActivateFever(3f);
+            }
+#endif
 
             // 동시 입력 유예 대기 중에는 일반 이동 입력을 대시 방향으로 흡수
             if (isWaitingDashChord) return;
@@ -208,11 +277,23 @@ namespace DoNotJaywalking.Player
                 feverTimeRemaining = Mathf.Max(0f, feverTimeRemaining - Time.deltaTime);
                 OnFeverTimeChanged?.Invoke(feverTimeRemaining);
 
-                // 피버타임 중 황금색 깜빡임 연출
-                if (visualRenderer != null && visualRenderer.material != null)
+                // 피버타임 중: 황금 발광(Emission) + 회전 오라 링 + 에너지 맥동 스케일
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 16f);
+                ApplyVisualTint(feverGlowColor, 0.45f + pulse * 0.45f, emissionIntensity: 0.6f + pulse * 0.8f);
+
+                if (visualModel != null)
                 {
-                    float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 14f);
-                    visualRenderer.material.color = Color.Lerp(originalVisualColor, feverGlowColor, pulse);
+                    visualModel.localScale = originalVisualScale * (1.04f + pulse * 0.08f);
+                }
+
+                if (feverAuraRoot != null)
+                {
+                    feverAuraRoot.SetActive(true);
+                    feverAuraRoot.transform.Rotate(Vector3.up, 260f * Time.deltaTime, Space.Self);
+                    if (feverAuraMaterial != null)
+                    {
+                        feverAuraMaterial.color = Color.Lerp(feverGlowColor, Color.white, pulse * 0.5f);
+                    }
                 }
 
                 if (feverTimeRemaining <= 0f)
@@ -226,22 +307,78 @@ namespace DoNotJaywalking.Player
             {
                 feverGraceRemaining = Mathf.Max(0f, feverGraceRemaining - Time.deltaTime);
 
-                // 유예 시간 동안 빠르게 반짝이며 곧 무적이 끝남을 예고
-                if (visualRenderer != null && visualRenderer.material != null)
+                // 유예 시간 동안 오라와 캐릭터가 빠르게 하얗게 점멸하며 곧 무적이 끝남을 확실히 예고
+                bool blinkOn = Mathf.FloorToInt(Time.time * 16f) % 2 == 0;
+                ApplyVisualTint(Color.white, blinkOn ? 0.7f : 0.1f, emissionIntensity: blinkOn ? 0.8f : 0f);
+
+                if (visualModel != null)
+                    visualModel.localScale = originalVisualScale;
+
+                if (feverAuraRoot != null)
                 {
-                    float fastPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 32f);
-                    visualRenderer.material.color = Color.Lerp(originalVisualColor, Color.white, fastPulse);
+                    feverAuraRoot.SetActive(blinkOn);
+                    feverAuraRoot.transform.Rotate(Vector3.up, 400f * Time.deltaTime, Space.Self);
+                    if (feverAuraMaterial != null)
+                        feverAuraMaterial.color = Color.white;
                 }
 
                 if (feverGraceRemaining <= 0f)
                 {
-                    if (visualRenderer != null && visualRenderer.material != null)
-                        visualRenderer.material.color = originalVisualColor;
+                    RestoreVisualColors();
 
                     // 유예까지 끝났을 때 통나무 없는 물 위에 남아 있다면 익사 판정
                     if (!isMoving)
                     {
                         CheckRiverLanding();
+                    }
+                }
+            }
+        }
+
+        private void ApplyVisualTint(Color targetColor, float blend, float emissionIntensity = 0f)
+        {
+            if (visualRenderers == null) return;
+            for (int i = 0; i < visualRenderers.Length; i++)
+            {
+                if (visualRenderers[i] != null && visualRenderers[i].material != null)
+                {
+                    Material mat = visualRenderers[i].material;
+                    mat.color = Color.Lerp(originalVisualColors[i], targetColor, blend);
+
+                    if (mat.HasProperty(EmissionColorId))
+                    {
+                        if (emissionIntensity > 0f)
+                        {
+                            mat.EnableKeyword("_EMISSION");
+                            mat.SetColor(EmissionColorId, targetColor * emissionIntensity);
+                        }
+                        else
+                        {
+                            mat.SetColor(EmissionColorId, Color.black);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void RestoreVisualColors()
+        {
+            if (visualModel != null)
+                visualModel.localScale = originalVisualScale;
+
+            if (feverAuraRoot != null)
+                feverAuraRoot.SetActive(false);
+
+            if (visualRenderers == null) return;
+            for (int i = 0; i < visualRenderers.Length; i++)
+            {
+                if (visualRenderers[i] != null && visualRenderers[i].material != null)
+                {
+                    Material mat = visualRenderers[i].material;
+                    mat.color = originalVisualColors[i];
+                    if (mat.HasProperty(EmissionColorId))
+                    {
+                        mat.SetColor(EmissionColorId, Color.black);
                     }
                 }
             }
@@ -579,6 +716,9 @@ namespace DoNotJaywalking.Player
         /// </summary>
         private bool IsBlockedByStoppedVehicle(Vector3 targetWorldPos)
         {
+            // 피버 무적 중에는 정차 중인 차량도 막히지 않고 그대로 돌파!
+            if (IsFeverActive) return false;
+
             Vector3 checkCenter = targetWorldPos + Vector3.up * 0.5f;
             Collider[] hits = Physics.OverlapSphere(checkCenter, obstacleCheckRadius, ~0, QueryTriggerInteraction.Collide);
 
@@ -683,17 +823,14 @@ namespace DoNotJaywalking.Player
             VehicleMover vehicle = hitObject.GetComponentInParent<VehicleMover>();
             if (vehicle == null) return;
 
-            // 신호등 정차 중이거나 출발 직후 0.3초 유예 시간 동안은 교통사고로 즉사하지 않음
-            if (!vehicle.IsLethal) return;
-
             // 대시 점프 중 달리는 기차/차량 위를 아슬아슬하게 뛰어넘으면 즉시 콤보 인정!
             if (isDashing)
             {
-                RegisterNearMiss(vehicle);
+                if (vehicle.IsLethal) RegisterNearMiss(vehicle);
                 return;
             }
 
-            // 무적 피버타임 중이면 죽지 않고 차량을 날려버리며 보너스 점수 획득!
+            // 무적 피버타임 중이면 정차 차량이든 주행 차량이든 모두 날려버리며 보너스 점수 획득!
             if (IsFeverActive)
             {
                 vehicle.ForceDespawn();
@@ -702,6 +839,9 @@ namespace DoNotJaywalking.Player
                 GameManager.Instance.ShowAlert($"피버 돌파! +{feverSmashBonus}점", feverGlowColor);
                 return;
             }
+
+            // 신호등 정차 중이거나 출발 직후 0.3초 유예 시간 동안은 교통사고로 즉사하지 않음
+            if (!vehicle.IsLethal) return;
 
             // 피버 종료 직후 0.5초 안전 유예 중에는 충돌 즉사 방지 (차량 돌파 보너스는 없음)
             if (IsInvincible) return;

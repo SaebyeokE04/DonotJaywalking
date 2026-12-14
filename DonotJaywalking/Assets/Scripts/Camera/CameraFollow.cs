@@ -23,6 +23,7 @@ namespace DoNotJaywalking.CameraSystem
         [SerializeField] private float autoScrollSpeed = 0.8f;
         [SerializeField] private float maxAutoScrollSpeed = 2.6f;
         [SerializeField] private float scoreForMaxScrollSpeed = 250f;
+        [SerializeField] private float maxForwardLead = 6.0f;  // 플레이어가 카메라보다 앞서갈 수 있는 최대 여유 거리 (이 선 넘으면 카메라가 당겨짐)
         [SerializeField] private float maxBehindDistance = 4.5f;
 
         private float currentFocusZ;
@@ -49,10 +50,11 @@ namespace DoNotJaywalking.CameraSystem
                 float currentScrollSpeed = Mathf.Lerp(autoScrollSpeed, maxAutoScrollSpeed, speedProgress);
                 currentFocusZ += currentScrollSpeed * Time.deltaTime;
 
-                // 플레이어가 더 앞서가면 카메라 기준선도 즉시 따라감
-                if (target.position.z > currentFocusZ)
+                // 플레이어가 maxForwardLead(예: 6칸) 앞까지는 앞서가며 여유 시간을 벌 수 있고,
+                // 그 선을 넘으면 그때부터 카메라가 1칸씩 같이 당겨져 따라옴!
+                if (target.position.z > currentFocusZ + maxForwardLead)
                 {
-                    currentFocusZ = target.position.z;
+                    currentFocusZ = target.position.z - maxForwardLead;
                 }
 
                 // 플레이어가 카메라 뒤로 너무 밀려나면 게임오버 (피버/종료 유예 무적 중에는 버팀!)

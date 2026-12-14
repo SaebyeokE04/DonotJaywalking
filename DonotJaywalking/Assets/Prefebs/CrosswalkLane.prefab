@@ -162,6 +162,13 @@ MonoBehaviour:
   laneType: 0
   vehiclePrefabs:
   - {fileID: 8733699102757255757, guid: 65f6058e1b8139249998145fa8d85ef8, type: 3}
+  - {fileID: 8733699102757255757, guid: 9d23b698b82b1774496eb82eab8a69bb, type: 3}
+  - {fileID: 8733699102757255757, guid: f0c39ce3ceb87cf4aabc498915b8b411, type: 3}
+  - {fileID: 8733699102757255757, guid: cce64bb77dcfec241a4c5d1d3afe3b8a, type: 3}
+  - {fileID: 8733699102757255757, guid: 32dd61e440b81d342aa3e4b6b939cb90, type: 3}
+  - {fileID: 8733699102757255757, guid: 48b5c730786bfe04abdd2d784c34ad7b, type: 3}
+  - {fileID: 8733699102757255757, guid: 6e7ed9c2f701e294da0d254d95c1e3df, type: 3}
+  - {fileID: 8733699102757255757, guid: c1eac523ef3a3574196dcd0ec32788a3, type: 3}
   policeCarPrefab: {fileID: 8733699102757255757, guid: 6409ebf7d255d0848846ef6f5889fcd1, type: 3}
   minSpeed: 3.5
   maxSpeed: 6.5
@@ -171,6 +178,7 @@ MonoBehaviour:
   despawnDistanceX: 16
   vehicleYOffset: 0.5
   initialVehicleCount: 2
+  minVehicleGap: 0.65
   coinPrefab: {fileID: 2600529198633348717, guid: 6d32ba782ce6b214ab53440fec99e858, type: 3}
   feverPrefab: {fileID: 9138218420008659, guid: 3e6a9cf9a381a8840a9a26dc72cd30a6, type: 3}
   coinSpawnChance: 0.35
