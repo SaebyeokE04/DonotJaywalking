@@ -178,6 +178,7 @@ MonoBehaviour:
   vehicleYOffset: 0.5
   initialVehicleCount: 2
   minVehicleGap: 0.65
+  maxPoliceSpeed: 16.5
   coinPrefab: {fileID: 2600529198633348717, guid: 6d32ba782ce6b214ab53440fec99e858, type: 3}
   feverPrefab: {fileID: 9138218420008659, guid: 3e6a9cf9a381a8840a9a26dc72cd30a6, type: 3}
   clearWantedPrefab: {fileID: 9138218420008659, guid: 16d5565a88cb40a4db8ae4fb6d2a0237, type: 3}
@@ -440,7 +441,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 76605022da7208740b012f83c7a2f826, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -6.5
+      value: -2.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 76605022da7208740b012f83c7a2f826, type: 3}
       propertyPath: m_LocalPosition.y

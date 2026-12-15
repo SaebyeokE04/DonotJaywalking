@@ -77,7 +77,8 @@ namespace DoNotJaywalking.Obstacle
             onDespawn = despawnCallback;
             isStopped = false;
             isBlockedByAhead = false;
-            resumeGraceTimer = 0f;
+            // 경찰차 스폰 직후 0.3초 피격 유예 시간 부여
+            resumeGraceTimer = ignoreTrafficLight ? resumeGraceDuration : 0f;
 
             // 진행 방향에 맞춰 차량 회전
             transform.rotation = Quaternion.LookRotation(Vector3.right * direction, Vector3.up);

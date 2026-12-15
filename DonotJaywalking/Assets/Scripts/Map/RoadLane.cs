@@ -23,6 +23,7 @@ namespace DoNotJaywalking.Map
         [SerializeField] protected float vehicleYOffset = 0.5f;
         [SerializeField] protected int initialVehicleCount = 2;
         [SerializeField] protected float minVehicleGap = 0.65f; // 앞차와 겹치지 않도록 유지할 최소 안전거리
+        [SerializeField] protected float maxPoliceSpeed = 16.5f; // 후반 수배 5단계에서도 반응 가능한 경찰차 최대 속도 상한
 
         [Header("Collectibles (옵션 C: 코인 · 피버 · 수배 면제 아이템)")]
         [SerializeField] protected CollectibleItem coinPrefab;
@@ -205,7 +206,7 @@ namespace DoNotJaywalking.Map
             if (isPoliceLane && policeCarPrefab != null && WantedManager.Instance != null)
             {
                 prefab = policeCarPrefab;
-                speedToUse = laneSpeed * WantedManager.Instance.PoliceSpeedMultiplier;
+                speedToUse = Mathf.Min(maxPoliceSpeed, laneSpeed * WantedManager.Instance.PoliceSpeedMultiplier);
             }
 
             if (prefab == null) return;

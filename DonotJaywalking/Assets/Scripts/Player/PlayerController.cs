@@ -411,6 +411,10 @@ namespace DoNotJaywalking.Player
 
         private void TryDash()
         {
+            // 타이틀(Ready) 화면에서는 Space/Shift로 대시 시작 금지 (갑작스러운 2칸 돌진 사고 방지)
+            if (GameManager.Instance == null || GameManager.Instance.State != GameState.Playing)
+                return;
+
             if (dashCooldownRemaining > 0f || isWaitingDashChord) return;
 
             // 방향키를 Space보다 1~3프레임 먼저 눌러 일반 점프가 방금 시작된 경우 -> 그 방향 대시로 즉시 업그레이드!
@@ -423,11 +427,6 @@ namespace DoNotJaywalking.Player
                     ExecuteDash(facingDir, lastHopOriginGrid);
                 }
                 return;
-            }
-
-            if (GameManager.Instance.State == GameState.Ready)
-            {
-                GameManager.Instance.StartGame();
             }
 
             Vector2Int heldDir = ReadHeldDashDirection();
