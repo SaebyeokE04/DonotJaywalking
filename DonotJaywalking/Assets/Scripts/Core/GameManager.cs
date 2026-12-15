@@ -56,10 +56,18 @@ namespace DoNotJaywalking.Core
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape) && (State == GameState.Playing || State == GameState.Paused))
+            if (Input.GetKeyDown(KeyCode.Escape))
             {
-                TogglePause();
-                return;
+                if (State == GameState.Ready || State == GameState.GameOver)
+                {
+                    QuitGame();
+                    return;
+                }
+                else if (State == GameState.Playing || State == GameState.Paused)
+                {
+                    TogglePause();
+                    return;
+                }
             }
 
             if ((State == GameState.GameOver || State == GameState.Paused) && Input.GetKeyDown(KeyCode.R))
@@ -167,6 +175,17 @@ namespace DoNotJaywalking.Core
             Time.timeScale = 1f;
             Scene currentScene = SceneManager.GetActiveScene();
             SceneManager.LoadScene(currentScene.buildIndex);
+        }
+
+        public void QuitGame()
+        {
+            Time.timeScale = 1f;
+            PlayerPrefs.Save();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         private void SetState(GameState newState)

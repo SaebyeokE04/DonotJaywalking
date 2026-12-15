@@ -381,5 +381,10 @@ namespace DoNotJaywalking.UI
         {
             SoundManager.Instance?.ToggleMute();
         }
+
+        public void OnClickQuitButton()
+        {
+            GameManager.Instance?.QuitGame();
+        }
     }
 }
